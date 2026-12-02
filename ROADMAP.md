@@ -29,7 +29,7 @@ Bestehende Bausteine, die wiederverwendet werden:
 - Konto: „Passwort vergessen“ (`sb.auth.resetPasswordForEmail` + Event `PASSWORD_RECOVERY` → neues Passwort setzen), Fortschritt als JSON exportieren, Konto löschen (Supabase RPC/Edge Function, die `auth.users`-Zeile entfernt – progress fällt per `on delete cascade`).
 - Prüfen: Recovery-Flow mit gemocktem Supabase (wie bisherige Playwright-Tests), Export-Datei lesen.
 
-## Phase 3 – Schneller laden + Handy-App (PWA)
+## Phase 3 – Schneller laden + Handy-App (PWA) ✅
 - Nur aktive Sprache laden: `data/modules.js` / `glossary.js` per dynamischem Import, `build.target: 'es2022'` in `site/vite.config.js` (Top-Level-Await). Ziel: Startdatei < 250 kB.
 - Seiten mit schweren Widgets lazy laden (Lektion/Werkzeuge).
 - PWA: `manifest.webmanifest`, Icons, Service Worker (Cache der gebauten Assets, offline-fähig), „App installieren“-Hinweis im Profil.

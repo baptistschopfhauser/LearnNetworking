@@ -33,6 +33,8 @@ console.log('selftest: ipv6 ok');
 import { MODULES_EN } from '../site/src/data/modules.en.js';
 import { MODULES_DE } from '../site/src/data/modules.de.js';
 import { WIDGETS } from '../site/src/widgets/index.js';
+import { WIDGET_COUNT } from '../site/src/widgets/mount.js';
+assert.equal(Object.keys(WIDGETS).length, WIDGET_COUNT, 'update WIDGET_COUNT in widgets/mount.js');
 const enById = Object.fromEntries(MODULES_EN.map((m) => [m.id, m]));
 for (const m of [...MODULES_EN, ...MODULES_DE]) {
   for (const [, w] of m.body.matchAll(/data-widget="([\w-]+)"/g)) assert.ok(WIDGETS[w], `${m.id}: unknown widget ${w}`);
@@ -46,6 +48,8 @@ for (const de of MODULES_DE) {
   de.quiz.forEach((q, i) => assert.equal(q.c, en.quiz[i].c, `${de.id}: answer ${i} differs`));
   assert.equal((de.body.match(/data-widget/g) || []).length, (en.body.match(/data-widget/g) || []).length, `${de.id}: widget count differs`);
 }
+const { ORDER } = await import('../site/src/data/modules.js');
+for (const list of [MODULES_EN, MODULES_DE]) assert.deepEqual(list.map((m) => m.id).sort(), [...ORDER].sort(), 'data/modules.js ORDER must list every lesson id exactly once');
 console.log(`selftest: course ok (${MODULES_EN.length} lessons, ${MODULES_DE.length} in German)`);
 
 import * as G from '../site/src/gamelogic.js';

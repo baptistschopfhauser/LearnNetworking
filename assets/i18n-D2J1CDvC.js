@@ -1,0 +1,1 @@
+const e="packetcraft.lang";function n(){try{const t=localStorage.getItem(e);if(t==="de"||t==="en")return t}catch{}return(navigator.language||"").toLowerCase().startsWith("de")?"de":"en"}const o=n(),c=(t,a)=>o==="de"&&a!=null?a:t;function r(t){try{localStorage.setItem(e,t)}catch{}location.reload()}export{o as l,r as s,c as t};

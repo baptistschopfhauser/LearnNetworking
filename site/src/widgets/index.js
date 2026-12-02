@@ -13,16 +13,3 @@ export const WIDGETS = {
   terminal, wifi, loadbalancer,
   ipv6, vlan, vpn, email,
 };
-
-/** Replace every [data-widget] placeholder inside root with its live widget. */
-export function mountWidgets(root) {
-  root.querySelectorAll('[data-widget]').forEach((el) => {
-    const fn = WIDGETS[el.dataset.widget];
-    if (!fn) return;
-    const holder = document.createElement('div');
-    holder.className = 'widget-holder';
-    holder.style.margin = '28px 0';
-    el.replaceWith(holder);
-    try { fn(holder); } catch (e) { console.error('widget failed', el.dataset.widget, e); holder.innerHTML = '<p class="callout warn">This interactive failed to load.</p>'; }
-  });
-}

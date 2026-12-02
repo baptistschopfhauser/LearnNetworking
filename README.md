@@ -37,7 +37,7 @@ npm run build               # builds into the repo root
 node scripts/selftest.mjs   # checks game rules, IPv6 helpers, flashcards and EN/DE content consistency
 ```
 
-It's a static site (accounts optionally via Supabase): Vite, vanilla JS and Three.js. 3D code is lazy-loaded, so lessons stay light.
+It's a static site (accounts optionally via Supabase): Vite, vanilla JS and Three.js. Only the active language, and labs, 3D games and the Supabase client only when needed, are downloaded. It is an installable app (PWA): `site/sw.js` precaches every built file (the build fills in the list), so after the first visit it works offline.
 
 ## Accounts (optional, Supabase)
 
