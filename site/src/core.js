@@ -25,8 +25,11 @@ export function shuffle(arr) {
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /* ---------------- progress store ---------------- */
-const KEY = 'packetcraft.v1';
-const defaultState = { xp: 0, done: {}, quiz: {}, games: {}, awarded: {}, cards: {}, streak: { days: 0, last: '' }, daily: { date: '', count: 0 } };
+// Bump PROGRESS_VERSION to reset everyone: old local saves and old cloud rows are then ignored.
+export const PROGRESS_VERSION = 2;
+const KEY = 'packetcraft.v2';
+try { localStorage.removeItem('packetcraft.v1'); } catch { /* storage blocked */ }
+const defaultState = { v: PROGRESS_VERSION, xp: 0, done: {}, quiz: {}, games: {}, awarded: {}, cards: {}, streak: { days: 0, last: '' }, daily: { date: '', count: 0 } };
 let state = load();
 
 function load() {

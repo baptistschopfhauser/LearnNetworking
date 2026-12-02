@@ -9,7 +9,7 @@ import { mountWidgets, WIDGETS } from './widgets/index.js';
 import * as acct from './account.js';
 
 
-const footer = () => `<footer class="footer"><div class="wrap"><div><b style="color:var(--text);font-family:var(--font-display)">Packet<span style="color:var(--mint)">Craft</span></b> — ${tr('learn networking by poking at it.', 'Netzwerke lernen durch Ausprobieren.')}</div><div>${acct.currentUser() ? tr('Progress is saved to your account', 'Fortschritt wird in deinem Konto gespeichert') : acct.enabled ? `${tr('Progress is saved in your browser', 'Fortschritt wird in deinem Browser gespeichert')} · <a href="#/account">${tr('log in to sync', 'anmelden zum Synchronisieren')}</a>` : tr('Progress is saved in your browser', 'Fortschritt wird in deinem Browser gespeichert')} · <a href="#/" id="reset-progress">${tr('reset progress', 'Fortschritt zurücksetzen')}</a></div></div></footer>`;
+const footer = () => `<footer class="footer"><div class="wrap"><div><b style="color:var(--text);font-family:var(--font-display)">Packet<span style="color:var(--mint)">Craft</span></b> — ${tr('learn networking by poking at it.', 'Netzwerke lernen durch Ausprobieren.')}</div><div>${acct.currentUser() ? tr('Progress is saved to your account', 'Fortschritt wird in deinem Konto gespeichert') : acct.enabled ? `${tr('Progress is saved in your browser', 'Fortschritt wird in deinem Browser gespeichert')} · <a href="#/account">${tr('log in to sync', 'anmelden zum Synchronisieren')}</a>` : tr('Progress is saved in your browser', 'Fortschritt wird in deinem Browser gespeichert')} · <a href="#/profile">${tr('profile & settings', 'Profil & Einstellungen')}</a></div></div></footer>`;
 
 function bindFooter(root) {
   const r = $('#reset-progress', root);
@@ -469,27 +469,55 @@ export const BADGES = [
 export function profile(app) {
   const st = store.get();
   const { lvl, into, need } = levelInfo();
-  const got = BADGES.filter((b) => b.test()).length;
+  const earned = BADGES.filter((b) => b.test());
   const done = Object.keys(st.done).length;
   const allDone = done >= MODULES.length;
+  const next = MODULES.find((m) => !store.isDone(m.id));
+  const user = acct.currentUser();
+  const since = acct.memberSince();
+  const stat = (label, value, color, extra = '') => `<div class="card"><small class="mono" style="color:var(--muted)">${label}</small><div class="big-score" style="font-size:2.6rem;margin:6px 0 10px;color:${color}">${value}</div>${extra}</div>`;
   app.innerHTML = `<div class="wrap page-enter" style="padding-top:56px;padding-bottom:80px">
-    <div class="eyebrow">${tr('Profile', 'Profil')}</div><h1 style="font-size:clamp(2.2rem,5vw,3.6rem)">${tr('Your progress', 'Dein Fortschritt')}</h1>
-    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin:28px 0">
-      <div class="card"><small class="mono" style="color:var(--muted)">LEVEL</small><div class="big-score" style="margin:6px 0 10px">${lvl}</div><div class="progress-bar"><div style="width:${(into / need) * 100}%"></div></div><small class="mono" style="color:var(--muted)">${into}/${need} ${tr('XP to next', 'XP bis zum nächsten')}</small></div>
-      <div class="card"><small class="mono" style="color:var(--muted)">${tr('TOTAL XP', 'XP GESAMT')}</small><div class="big-score" style="margin:6px 0 10px;color:var(--violet)">${st.xp}</div><small class="mono" style="color:var(--muted)">${Object.keys(st.awarded).length} ${tr('achievements earned', 'Erfolge verdient')}</small></div>
-      <div class="card"><small class="mono" style="color:var(--muted)">${tr('MODULES', 'LEKTIONEN')}</small><div class="big-score" style="margin:6px 0 10px;color:var(--orange)">${done}/${MODULES.length}</div><div class="progress-bar"><div style="width:${(done / MODULES.length) * 100}%;background:linear-gradient(90deg,var(--orange),var(--pink))"></div></div></div>
-      <div class="card"><small class="mono" style="color:var(--muted)">${tr('FLASHCARD STREAK', 'KARTEIKARTEN-SERIE')}</small><div class="big-score" style="margin:6px 0 10px;color:var(--yellow)">${st.streak.days} 🔥</div><small class="mono" style="color:var(--muted)">${srs.learnedCount()} ${tr('cards learned', 'Karten gelernt')}</small></div>
+    <div class="card profile-head">
+      ${acct.avatar('big')}
+      <div class="profile-id">
+        <div class="eyebrow">${tr('Profile', 'Profil')} · Level ${lvl}</div>
+        <h1>${esc(acct.displayName())}</h1>
+        <small class="mono" style="color:var(--muted)">${user ? `${esc(user.email)}${since ? ` · ${tr('member since', 'dabei seit')} ${since.toLocaleDateString(lang, { month: 'long', year: 'numeric' })}` : ''}` : tr('Guest: progress is saved in this browser only', 'Gast: Fortschritt nur in diesem Browser gespeichert')}</small>
+        <div class="progress-bar" style="margin-top:14px"><div style="width:${(into / need) * 100}%"></div></div>
+        <small class="mono" style="color:var(--muted)">${into}/${need} XP ${tr('to level', 'bis Level')} ${lvl + 1}</small>
+      </div>
+      <div class="btn-row profile-cta">
+        ${next ? `<a class="btn" href="#/learn/${next.id}">${tr('Continue', 'Weiter')}: ${next.icon} ${esc(next.title)} →</a>` : `<a class="btn" href="#/certificate">🎓 ${tr('Your certificate', 'Dein Zertifikat')}</a>`}
+        ${acct.enabled && !user ? `<a class="btn ghost" href="#/account">☁️ ${tr('Log in to sync', 'Anmelden & synchronisieren')}</a>` : ''}
+      </div>
     </div>
-    ${acct.enabled && !acct.currentUser() ? `<div class="callout"><span class="ci">☁️</span><div><p>${tr('Your progress only lives in this browser.', 'Dein Fortschritt liegt nur in diesem Browser.')} <a href="#/account">${tr('Log in to keep it on every device →', 'Melde dich an, um ihn überall zu haben →')}</a></p></div></div>` : ''}
-    ${allDone ? `<div class="callout"><span class="ci">🎓</span><div><p><b>${tr('You finished every module!', 'Du hast alle Lektionen abgeschlossen!')}</b> <a href="#/certificate">${tr('Get your certificate →', 'Hol dir dein Zertifikat →')}</a></p></div></div>` : `<p style="color:var(--muted)">🎓 ${tr(`Finish all ${MODULES.length} modules to unlock your certificate.`, `Schließe alle ${MODULES.length} Lektionen ab, um dein Zertifikat freizuschalten.`)}</p>`}
-    <h2>${tr('Badges', 'Abzeichen')} <span class="mono" style="font-size:1rem;color:var(--muted)">${got}/${BADGES.length}</span></h2>
-    <div class="badge-grid">${BADGES.map((b) => { const ok = b.test(); return `<div class="badge ${ok ? 'on' : ''}"><div class="badge-ico">${ok ? b.icon : '🔒'}</div><b>${b.name}</b><small>${b.desc}</small></div>`; }).join('')}</div>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin:20px 0 8px">
+      ${stat(tr('TOTAL XP', 'XP GESAMT'), st.xp, 'var(--violet)', `<small class="mono" style="color:var(--muted)">${Object.keys(st.awarded).length} ${tr('achievements', 'Erfolge')}</small>`)}
+      ${stat(tr('LESSONS', 'LEKTIONEN'), `${done}/${MODULES.length}`, 'var(--orange)', `<div class="progress-bar"><div style="width:${(done / MODULES.length) * 100}%;background:linear-gradient(90deg,var(--orange),var(--pink))"></div></div>`)}
+      ${stat(tr('BADGES', 'ABZEICHEN'), `${earned.length}/${BADGES.length}`, 'var(--mint)')}
+      ${stat(tr('STREAK', 'SERIE'), `${st.streak.days} 🔥`, 'var(--yellow)', `<small class="mono" style="color:var(--muted)">${srs.learnedCount()} ${tr('cards learned', 'Karten gelernt')}</small>`)}
+    </div>
+    ${allDone ? `<div class="callout"><span class="ci">🎓</span><div><p><b>${tr('You finished every lesson!', 'Du hast alle Lektionen abgeschlossen!')}</b> <a href="#/certificate">${tr('Get your certificate →', 'Hol dir dein Zertifikat →')}</a></p></div></div>` : `<p style="color:var(--muted)">🎓 ${tr(`Finish all ${MODULES.length} lessons to unlock your certificate.`, `Schließe alle ${MODULES.length} Lektionen ab, um dein Zertifikat freizuschalten.`)}</p>`}
+    <h2>${tr('Badges', 'Abzeichen')}</h2>
+    <div class="badge-grid">${[...earned, ...BADGES.filter((b) => !earned.includes(b))].map((b) => { const ok = earned.includes(b); return `<div class="badge ${ok ? 'on' : ''}"><div class="badge-ico">${ok ? b.icon : '🔒'}</div><b>${b.name}</b><small>${b.desc}</small></div>`; }).join('')}</div>
     <h2 style="margin-top:48px">${tr('High scores', 'Rekorde')}</h2>
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">${[...GAMES.filter((g) => g.id !== 'journey').map((g) => [g.id, g.title]), ['challenge', 'Challenge']].map(([id, n]) => `<a class="card hover" href="#/${id === 'challenge' ? 'challenge' : 'play/' + id}" style="color:var(--text)"><small class="mono" style="color:var(--muted)">${esc(n).toUpperCase()}</small><div style="font:800 2rem var(--font-display);margin-top:6px">${store.best(id) || '—'}</div></a>`).join('')}</div>
-    <h2 style="margin-top:48px">${tr('Modules', 'Lektionen')}</h2>
+    <h2 style="margin-top:48px">${tr('Lessons', 'Lektionen')}</h2>
     <div class="tbl-wrap"><table class="tbl">${MODULES.map((m) => `<tr><td>${m.icon} <a href="#/learn/${m.id}">${esc(m.title)}</a></td><td>${LEVELS.find((l) => l.id === m.level).name}</td><td>${store.isDone(m.id) ? `<span style="color:var(--mint)">✓ ${new Date(st.done[m.id]).toLocaleDateString(lang)}</span>` : `<span style="color:var(--muted)">${tr('not yet', 'noch nicht')}</span>`}</td></tr>`).join('')}</table></div>
+    <h2 style="margin-top:48px">${tr('Settings', 'Einstellungen')}</h2>
+    <div class="card" style="display:flex;flex-direction:column;gap:16px;max-width:560px">
+      <div class="field"><label for="pf-name">${tr('Display name (also on your certificate)', 'Anzeigename (auch auf dem Zertifikat)')}</label><input class="input" id="pf-name" maxlength="60" value="${esc(st.name || '')}" placeholder="${esc(acct.displayName())}"></div>
+      <div class="btn-row">
+        ${user ? `<button class="btn ghost" id="pf-out">${tr('Log out', 'Abmelden')}</button>` : ''}
+        <button class="btn ghost" id="pf-reset" style="color:var(--danger)">${tr('Reset my progress', 'Meinen Fortschritt zurücksetzen')}</button>
+      </div>
+    </div>
   </div>${footer()}`;
   bindFooter(app);
+  const name = $('#pf-name', app);
+  name.addEventListener('change', () => { st.name = name.value.trim().slice(0, 60); store.save(); toast(tr('Name saved', 'Name gespeichert')); profile(app); });
+  $('#pf-out', app)?.addEventListener('click', () => acct.logout());
+  $('#pf-reset', app).addEventListener('click', () => { if (confirm(tr('Reset all XP and progress? This cannot be undone.', 'Alle XP und Fortschritte zurücksetzen? Das kann nicht rückgängig gemacht werden.'))) { store.reset(); toast(tr('Progress reset', 'Fortschritt zurückgesetzt')); profile(app); } });
 }
 
 /* ======================================================================
