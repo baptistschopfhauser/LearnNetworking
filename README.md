@@ -50,6 +50,8 @@ With a Supabase project configured, users can sign in with **Google** or e-mail 
 5. Google login: in Google Cloud Console create an *OAuth client ID* (type *Web application*) with the redirect URI `https://<project-ref>.supabase.co/auth/v1/callback`, then paste its client ID and secret into Supabase **Authentication → Providers → Google** and enable it.
 6. `npm run build` and commit.
 
+To reset everyone's progress, bump `PROGRESS_VERSION` in `site/src/core.js` and rebuild: older saves (local and cloud) are then ignored. Signed-in users get a profile page with their Google photo, display name and settings.
+
 ## Deploy (GitHub Pages)
 
 The source lives in `site/`. `npm run build` writes the ready-to-serve site (`index.html` + `assets/`) to the **repository root**, and the built files are committed. GitHub Pages works with the default setting:
