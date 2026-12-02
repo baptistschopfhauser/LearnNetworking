@@ -100,6 +100,18 @@ export function dayStreak(days, minXP = 1, now = Date.now()) {
   return n;
 }
 export const todayXP = () => state.days[dayKey()] || 0;
+/** Local Monday of the week containing `now` (YYYY-MM-DD): leaderboard weeks run Monday to Sunday. */
+export function weekStart(now = Date.now()) {
+  const d = new Date(now);
+  return dayKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)));
+}
+/** XP earned from this week's Monday through today. */
+export function weekXP(days, now = Date.now()) {
+  const d = new Date(now);
+  let sum = 0;
+  for (let k = (d.getDay() + 6) % 7; k >= 0; k--) sum += days[dayKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() - k))] || 0;
+  return sum;
+}
 
 export const LEVEL_XP = 100;
 export function levelInfo(xp = state.xp) {

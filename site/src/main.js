@@ -22,6 +22,7 @@ const routes = [
   [/^\/train\/?$/, () => pages.train(app), 'train'],
   [/^\/practice\/?$/, () => pages.practice(app), 'train'],
   [/^\/practice\/([\w-]+)$/, (m) => pages.practice(app, m[1]), 'train'],
+  [/^\/leaderboard(\/all)?\/?$/, (m) => pages.leaderboard(app, !!m[1]), 'train'],
   [/^\/exam\/?$/, () => pages.exam(app), 'train'],
   [/^\/profile\/?$/, () => pages.profile(app), 'profile'],
   [/^\/review\/?$/, () => pages.review(app), 'train'],
@@ -46,7 +47,7 @@ function route() {
   if (!matched) pages.notFound(app);
   window.scrollTo({ top: 0, behavior: 'instant' });
   app.focus({ preventScroll: true });
-  const titles = { profile: tr('Profile', 'Profil'), learn: tr('Learn', 'Lernen'), play: tr('Play 3D', '3D-Spiele'), lab: tr('Toolkit', 'Werkzeuge'), glossary: tr('Glossary', 'Glossar'), challenge: 'Challenge', review: tr('Flashcards', 'Karteikarten'), certificate: tr('Certificate', 'Zertifikat'), account: tr('Account', 'Konto'), practice: tr('Practice', 'Training'), train: tr('Practice', 'Üben'), exam: tr('Exam', 'Prüfung'), welcome: 'PacketCraft' };
+  const titles = { profile: tr('Profile', 'Profil'), learn: tr('Learn', 'Lernen'), play: tr('Play 3D', '3D-Spiele'), lab: tr('Toolkit', 'Werkzeuge'), glossary: tr('Glossary', 'Glossar'), challenge: 'Challenge', review: tr('Flashcards', 'Karteikarten'), certificate: tr('Certificate', 'Zertifikat'), account: tr('Account', 'Konto'), practice: tr('Practice', 'Training'), train: tr('Practice', 'Üben'), exam: tr('Exam', 'Prüfung'), leaderboard: tr('Leaderboard', 'Bestenliste'), welcome: 'PacketCraft' };
   const seg = path.split('/')[1];
   document.title = titles[seg] ? `${titles[seg]} · PacketCraft` : tr('PacketCraft — Learn Networking by Playing', 'PacketCraft — Netzwerke spielerisch lernen');
   pages.updateDueBadge();
