@@ -7,6 +7,7 @@ import * as srs from './srs.js';
 import { sfx } from './sfx.js';
 import { mountWidgets, WIDGETS } from './widgets/index.js';
 import * as acct from './account.js';
+import { exercisesFor, checkTyped } from './exercises.js';
 
 
 const footer = () => `<footer class="footer"><div class="wrap"><div><b style="color:var(--text);font-family:var(--font-display)">Packet<span style="color:var(--mint)">Craft</span></b> — ${tr('learn networking by poking at it.', 'Netzwerke lernen durch Ausprobieren.')}</div><div>${acct.currentUser() ? tr('Progress is saved to your account', 'Fortschritt wird in deinem Konto gespeichert') : acct.enabled ? `${tr('Progress is saved in your browser', 'Fortschritt wird in deinem Browser gespeichert')} · <a href="#/account">${tr('log in to sync', 'anmelden zum Synchronisieren')}</a>` : tr('Progress is saved in your browser', 'Fortschritt wird in deinem Browser gespeichert')} · <a href="#/profile">${tr('profile & settings', 'Profil & Einstellungen')}</a></div></div></footer>`;
@@ -487,7 +488,10 @@ export function practice(app, track) {
   // weak spots first: questions whose flashcard sits in a low Leitner box
   const weak = shuffle(all.filter((q) => (st.cards[q.card]?.box || 9) <= 2)).slice(0, 4);
   const rest = shuffle(all.filter((q) => !weak.includes(q)));
-  const queue = [...weak, ...rest, ...generatedQuestions()].slice(0, SESSION).map((q) => ({ ...q, a: shuffle(q.a) }));
+  // ~40 % of a session are typed, matching and ordering exercises for the same lessons
+  const exercises = exercisesFor(mods.map((m) => m.id), Math.round(SESSION * 0.4)).map((e) => ({ ...e, mod: moduleById(e.mod) }));
+  const choice = [...weak, ...rest, ...generatedQuestions()].slice(0, SESSION - exercises.length).map((q) => ({ ...q, kind: 'choice', a: shuffle(q.a) }));
+  const queue = [...choice.slice(0, weak.length), ...shuffle([...choice.slice(weak.length), ...exercises])];
   const total = queue.length;
   let hearts = HEARTS, solved = 0, correct = 0, combo = 0, bestCombo = 0, cur = null, state = 'q';
   const retried = new Set();
@@ -505,15 +509,75 @@ export function practice(app, track) {
     cur = queue.shift(); state = 'q'; hud();
     box.innerHTML = `<small class="mono" style="color:var(--muted)">${retried.has(cur) ? `🔁 ${tr('Try this one again', 'Diese noch mal')}` : cur.mod ? `${cur.mod.icon} ${esc(cur.mod.title)}` : `🎲 ${tr('generated', 'generiert')}`}${combo >= 3 ? ` · <span style="color:var(--yellow)">🔥 ${combo} ${tr('in a row', 'in Folge')}</span>` : ''}</small>
       <div class="challenge-q" style="margin-top:10px">${esc(cur.q)}</div>
-      <div class="quiz-opts">${cur.a.map((a, i) => `<button class="quiz-opt" data-a="${esc(a)}"><kbd>${i + 1}</kbd> ${esc(a)}</button>`).join('')}</div>
+      <div id="pr-body"></div>
       <div id="pr-x"></div>`;
-    $$('.quiz-opt', box).forEach((b) => (b.onclick = () => answer(b.dataset.a)));
+    ({ choice: showChoice, type: showType, match: showMatch, order: showOrder })[cur.kind]($('#pr-body', box));
   }
-  function answer(a) {
+  function showChoice(el) {
+    el.innerHTML = `<div class="quiz-opts">${cur.a.map((a, i) => `<button class="quiz-opt" data-a="${esc(a)}"><kbd>${i + 1}</kbd> ${esc(a)}</button>`).join('')}</div>`;
+    $$('.quiz-opt', el).forEach((b) => (b.onclick = () => {
+      if (state !== 'q') return;
+      const a = b.dataset.a;
+      $$('.quiz-opt', el).forEach((x) => { x.disabled = true; if (x.dataset.a === String(cur.right)) x.classList.add('right'); else if (x.dataset.a === a) x.classList.add('wrong'); });
+      result(a === String(cur.right));
+    }));
+  }
+  function showType(el) {
+    el.innerHTML = `<form class="pr-type"><input class="input" id="pr-in" placeholder="${esc(cur.hint || '')}" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="${/^\d+$/.test(cur.right) ? 'numeric' : 'text'}" aria-label="${tr('Your answer', 'Deine Antwort')}"><button class="btn">${tr('Check', 'Prüfen')}</button></form>`;
+    const input = $('#pr-in', el);
+    input.focus({ preventScroll: true });
+    $('form', el).onsubmit = (e) => {
+      e.preventDefault();
+      if (state !== 'q' || !input.value.trim()) return;
+      const ok = checkTyped(cur, input.value);
+      input.disabled = true; input.classList.add(ok ? 'good' : 'bad');
+      result(ok);
+    };
+  }
+  // tap a left item, then its partner on the right; a wrong pair flashes red and counts as a mistake
+  function showMatch(el) {
+    const rights = shuffle(cur.pairs.map(([, r], i) => [r, i]));
+    el.innerHTML = `<div class="pr-match"><div>${cur.pairs.map(([l], i) => `<button class="quiz-opt" data-l="${i}">${esc(l)}</button>`).join('')}</div><div>${rights.map(([r, i]) => `<button class="quiz-opt" data-r="${i}">${esc(r)}</button>`).join('')}</div></div>`;
+    let sel = null, left = cur.pairs.length, misses = 0;
+    $$('[data-l]', el).forEach((b) => (b.onclick = () => { if (state !== 'q') return; $$('[data-l]', el).forEach((x) => x.classList.remove('sel')); sel = b; b.classList.add('sel'); }));
+    $$('[data-r]', el).forEach((b) => (b.onclick = () => {
+      if (state !== 'q' || !sel) return;
+      if (sel.dataset.l === b.dataset.r) {
+        [sel, b].forEach((x) => { x.classList.remove('sel'); x.classList.add('right'); x.disabled = true; });
+        sel = null; sfx.play('click');
+        if (!--left) result(misses === 0);
+      } else {
+        misses++; sfx.play('bad');
+        b.classList.add('wrong'); setTimeout(() => b.classList.remove('wrong'), 500);
+      }
+    }));
+  }
+  // tap the steps in order; tap a placed step to put it back
+  function showOrder(el) {
+    let pool = shuffle(cur.steps.map((t, i) => ({ t, i })));
+    if (pool.every((x, k) => x.i === k)) pool.reverse(); // never start already solved
+    const line = [];
+    const draw = () => {
+      el.innerHTML = `<div class="pr-line">${line.length ? line.map((x, k) => `<button class="chip on" data-k="${k}">${k + 1}. ${esc(x.t)}</button>`).join('') : `<span style="color:var(--muted)">${tr('Tap the steps in the right order', 'Tippe die Schritte in der richtigen Reihenfolge an')}</span>`}</div>
+        <div class="pr-pool">${pool.map((x, k) => `<button class="chip" data-p="${k}">${esc(x.t)}</button>`).join('')}</div>
+        <button class="btn" id="pr-check" ${pool.length ? 'disabled' : ''}>${tr('Check', 'Prüfen')}</button>`;
+      $$('[data-p]', el).forEach((b) => (b.onclick = () => { if (state !== 'q') return; line.push(...pool.splice(+b.dataset.p, 1)); draw(); }));
+      $$('[data-k]', el).forEach((b) => (b.onclick = () => { if (state !== 'q') return; pool.push(...line.splice(+b.dataset.k, 1)); draw(); }));
+      $('#pr-check', el).onclick = () => {
+        if (state !== 'q') return;
+        const ok = line.every((x, k) => x.i === k);
+        $$('.chip', el).forEach((c) => (c.disabled = true));
+        $$('[data-k]', el).forEach((c, k) => c.classList.add(line[k].i === k ? 'right' : 'wrong'));
+        $('#pr-check', el).remove();
+        result(ok);
+      };
+    };
+    draw();
+  }
+  const solution = () => ({ match: () => cur.pairs.map(([l, r]) => `${l} → ${r}`).join(' · '), order: () => cur.steps.join(' → ') }[cur.kind]?.() ?? String(cur.right));
+  function result(ok) {
     if (state !== 'q') return;
     state = 'a';
-    const ok = a === String(cur.right);
-    $$('.quiz-opt', box).forEach((b) => { b.disabled = true; if (b.dataset.a === String(cur.right)) b.classList.add('right'); else if (b.dataset.a === a) b.classList.add('wrong'); });
     if (ok) { solved++; correct++; combo++; bestCombo = Math.max(bestCombo, combo); sfx.play('ok'); }
     else {
       hearts--; combo = 0; sfx.play('bad');
@@ -523,7 +587,7 @@ export function practice(app, track) {
     hud();
     const last = hearts <= 0 || !queue.length;
     $('#pr-x', box).innerHTML = `<div class="practice-feedback ${ok ? 'ok' : 'bad'}"><b>${ok ? pick([tr('Correct!', 'Richtig!'), tr('Nice routing!', 'Sauber geroutet!'), tr('Packet delivered!', 'Paket zugestellt!'), 'ACK ✓']) : tr('Not quite.', 'Nicht ganz.')}</b>
-      ${ok ? '' : `<div>${tr('Answer', 'Lösung')}: <b>${esc(cur.right)}</b></div>`}<div class="quiz-explain" style="margin-top:8px">${esc(cur.why)}</div>
+      ${ok ? '' : `<div>${tr('Answer', 'Lösung')}: <b>${esc(solution())}</b></div>`}<div class="quiz-explain" style="margin-top:8px">${esc(cur.why)}</div>
       <button class="btn" id="pr-next" style="margin-top:14px">${last ? tr('Finish', 'Abschließen') : tr('Continue', 'Weiter')}</button></div>`;
     $('#pr-next', box).onclick = () => (last ? finish() : show());
     $('#pr-next', box).focus({ preventScroll: true });
@@ -549,7 +613,7 @@ export function practice(app, track) {
     $('#pr-again', box).onclick = () => practice(app, track);
   }
   const onKey = (e) => {
-    if (state === 'q' && e.key >= '1' && e.key <= '4') { const b = $$('.quiz-opt', box)[+e.key - 1]; if (b) answer(b.dataset.a); }
+    if (state === 'q' && cur.kind === 'choice' && e.key >= '1' && e.key <= '4') { const b = $$('.quiz-opt', box)[+e.key - 1]; if (b) b.click(); }
   };
   window.addEventListener('keydown', onKey);
   onCleanup(() => window.removeEventListener('keydown', onKey));

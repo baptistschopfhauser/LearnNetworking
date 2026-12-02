@@ -93,3 +93,33 @@ import { dayStreak, dayKey } from '../site/src/core.js';
   assert.equal(dayStreak({ [ago(2)]: 30 }, 30, now), 0); // missed yesterday: streak lost
   console.log('selftest: daily streak ok');
 }
+
+import { exercisesFor, checkTyped, EXERCISE_COUNT } from '../site/src/exercises.js';
+import { MODULES_EN as MODS } from '../site/src/data/modules.en.js';
+{
+  const ids = MODS.map((m) => m.id);
+  for (let round = 0; round < 200; round++) {
+    for (const ex of exercisesFor(ids, EXERCISE_COUNT)) {
+      assert.ok(ids.includes(ex.mod), `exercise for unknown lesson ${ex.mod}`);
+      assert.ok(ex.q && ex.why, 'exercise needs a question and an explanation');
+      if (ex.kind === 'type') {
+        assert.ok(checkTyped(ex, ex.right), `own answer must pass: ${ex.q}`);
+        assert.ok(checkTyped(ex, `  ${ex.right.toUpperCase()} `), 'case and spaces are ignored');
+        assert.ok(!checkTyped(ex, ex.right + '1'), 'wrong answer must fail');
+        if (ex.mod === 'ipv6') { assert.equal(compress6(expand6(ex.right)), ex.right); assert.ok(!checkTyped(ex, ex.q.match(/\S*:\S*/)[0])); } // long form is not accepted
+      } else if (ex.kind === 'match') {
+        assert.equal(ex.pairs.length, 4);
+        assert.equal(new Set(ex.pairs.map(([, r]) => r)).size, 4, 'right side must be unambiguous');
+      } else {
+        assert.equal(ex.kind, 'order');
+        assert.equal(new Set(ex.steps).size, ex.steps.length, 'steps must be distinct');
+      }
+    }
+  }
+  assert.deepEqual(exercisesFor(['wifi'], 5), []); // lessons without exercises get none
+  // network address: any host in the subnet is wrong, leading zeros are fine
+  assert.ok(checkTyped({ kind: 'type', mod: 'subnetting', right: '10.1.2.0' }, '010.1.2.0'));
+  assert.ok(!checkTyped({ kind: 'type', mod: 'subnetting', right: '10.1.2.0' }, '10.1.2.1'));
+  assert.ok(!checkTyped({ kind: 'type', mod: 'subnetting', right: '62' }, '62 hosts'));
+  console.log(`selftest: exercises ok (${EXERCISE_COUNT} generators)`);
+}

@@ -674,3 +674,19 @@ body:has(.game-shell) #toast-root { top: calc(var(--topbar-h) + 84px); bottom: a
 .train-tile p { margin: 0 0 10px; font-size: .9rem; color: var(--text-dim); }
 .tt-ico { font-size: 2rem; line-height: 1; }
 .pm-row:has(.cur) { margin-top: 26px; }
+
+/* ---------- practice: typed, matching and ordering exercises ---------- */
+.pr-type { display: flex; gap: 10px; flex-wrap: wrap; }
+.pr-type .input { flex: 1 1 220px; font-size: 1.15rem; padding: 14px 16px; }
+.input.good { border-color: var(--mint); box-shadow: 0 0 0 3px rgba(92,242,194,.15); }
+.pr-match { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pr-match > div { display: grid; gap: 8px; align-content: start; }
+.quiz-opt.sel:not(:disabled) { border-color: var(--violet); color: var(--text); background: rgba(139,123,255,.12); }
+.pr-line, .pr-pool { display: flex; flex-wrap: wrap; gap: 8px; }
+.pr-line { min-height: 58px; padding: 10px; border-radius: 14px; border: 1px dashed var(--line-strong); align-items: center; margin-bottom: 14px; }
+.pr-pool { margin-bottom: 16px; min-height: 44px; }
+.chip { padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); font: 500 .95rem var(--font-body); cursor: pointer; box-shadow: 0 3px 0 var(--surface-3); }
+.chip.on { background: var(--surface-2); }
+.chip.right { border-color: var(--mint); color: var(--mint); }
+.chip.wrong { border-color: var(--danger); color: var(--danger); }
+.chip:disabled { cursor: default; }
