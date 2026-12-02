@@ -49,9 +49,9 @@ Bestehende Bausteine, die wiederverwendet werden:
 - Belohnungen: Serien-Schutz (mit XP kaufbar, schützt 1 verpassten Tag – `dayStreak` berücksichtigt `st.freezes`), XP-Boost-Wochenende, freischaltbare Avatar-Rahmen für Ligen/Abzeichen.
 - Prüfen: selftest für Streak-Freeze-Logik; RLS-Tests für follows/duels.
 
-## Phase 6 – Neue Lektionen + neues 3D-Spiel
-- Lektionen (EN + DE, Format wie `data/modules.en.js`): Linux-Netzwerkbefehle, BGP-Vertiefung, Docker/Kubernetes-Netzwerke, WLAN-Sicherheit, Cloud-Netzwerke (VPC) – genaue Auswahl vor Start mit Nutzer klären.
-- 3D-Spiel (Idee wählen vor Start): „Congestion Racer“ (TCP-Staukontrolle als Rennen) oder „Packet Sniffer“ (Wireshark-artige Analyse, Angreifer finden). Logik rein in `gamelogic.js` + selftest, Muster wie `three/builder.js`.
+## Phase 6 – Neue Lektionen + neues 3D-Spiel ✅
+- Lektionen (EN + DE): Linux-Netzwerkbefehle, BGP, Docker/Kubernetes-Netzwerke, Cloud-Netzwerke (VPC), mit Quiz, Übungen und Glossar.
+- 3D-Spiele: „Packet Sniffer“ (Wireshark-artige Filter, Angreifer finden) und „Congestion Racer“ (TCP-Reno-Staufenster als Rennen). Logik rein in `gamelogic.js` + selftest.
 - Prüfen: selftest EN/DE-Konsistenz (existiert), Spiel per Playwright durchklicken.
 
 ## Phase 7 – KI-Tutor + eigene Domain & SEO
@@ -69,5 +69,4 @@ Bestehende Bausteine, die wiederverwendet werden:
 4. Supabase-SQL (Phasen 2, 4, 5) gibt der Nutzer im SQL Editor selbst ein; ich liefere es fertig.
 
 ## Offene Punkte zum Klären bei Phasenstart
-- Phase 6: welche Lektionen / welches Spiel
 - Phase 7: API-Schlüssel und Budget für den KI-Tutor, Wunsch-Domain

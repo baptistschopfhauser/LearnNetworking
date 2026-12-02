@@ -928,4 +928,199 @@ ${deep('Split Tunnel, MTU und DNS-Lecks', `
       { q: 'Warum verringert ein VPN-Tunnel die nutzbare MTU?', a: ['Verschlüsselung komprimiert Daten', 'Die zusätzlichen äußeren Header brauchen Platz in jedem Paket', 'VPNs erlauben nur kleine Dateien', 'Die TTL wird verringert'], c: 1, why: 'Äußere IP-/UDP-/WireGuard-Header kosten Bytes, also muss das innere Paket kleiner sein, um in die Link-MTU zu passen.' },
     ],
   },
+  {
+    id: 'linux-net', level: 'pro', icon: '🐧', color: '#ffd166', minutes: 14,
+    title: 'Linux-Netzwerkbefehle',
+    summary: 'ip, ss, dig, curl, tcpdump und traceroute: das Netzwerk aus der Linux-Shell sehen und steuern.',
+    body: `
+<h2 id="ip">ip: Adressen, Links und Routen</h2>
+<p>Unter Linux hat der Befehl <code>ip</code> (aus <em>iproute2</em>) die alten <code>ifconfig</code>, <code>route</code> und <code>arp</code> abgelöst. Drei Unterbefehle decken den Alltag ab:</p>
+<pre class="code"><span class="k">$</span> ip -br addr                 <span class="c"># jede Schnittstelle mit ihren Adressen, je eine Zeile</span>
+<span class="c">lo     UNKNOWN  127.0.0.1/8 ::1/128</span>
+<span class="c">eth0   UP       192.168.1.42/24 fe80::a00:27ff:fe4e:66a1/64</span>
+<span class="k">$</span> ip route                     <span class="c"># die Routing-Tabelle</span>
+<span class="c">default via 192.168.1.1 dev eth0 proto dhcp metric 100</span>
+<span class="c">192.168.1.0/24 dev eth0 proto kernel scope link src 192.168.1.42</span>
+<span class="k">$</span> ip route get 1.1.1.1         <span class="c"># welche Route würde dieses Paket nehmen?</span>
+<span class="c">1.1.1.1 via 192.168.1.1 dev eth0 src 192.168.1.42</span>
+<span class="k">$</span> ip neigh                     <span class="c"># der ARP- bzw. Nachbar-Cache</span>
+<span class="c">192.168.1.1 dev eth0 lladdr 3c:84:6a:11:22:33 REACHABLE</span></pre>
+${analogy('<code>ip addr</code> ist deine Hausnummer, <code>ip route</code> die Liste der Wegweiser vor deiner Tür und <code>ip neigh</code> das Notizbuch, welcher Nachbar in welchem Haus wohnt.')}
+
+<h2 id="ss">ss: Wer lauscht, wer ist verbunden?</h2>
+<p><code>ss</code> (Socket-Statistik) hat <code>netstat</code> abgelöst. Die Optionen ergeben ein nützliches Wort: <code>-t</code> TCP, <code>-u</code> UDP, <code>-l</code> lauschend, <code>-n</code> Zahlen statt Namen, <code>-p</code> den Prozess anzeigen.</p>
+<pre class="code"><span class="k">$</span> sudo ss -tulpn
+<span class="c">Netid State  Local Address:Port  Process</span>
+<span class="c">udp   UNCONN 127.0.0.53%lo:53    users:(("systemd-resolve",pid=612))</span>
+<span class="c">tcp   LISTEN 0.0.0.0:22          users:(("sshd",pid=901))</span>
+<span class="c">tcp   LISTEN 127.0.0.1:5432      users:(("postgres",pid=1180))</span></pre>
+${note('<code>0.0.0.0:22</code> lauscht auf jeder Schnittstelle, ist also aus dem Netz erreichbar. <code>127.0.0.1:5432</code> nimmt nur Verbindungen vom eigenen Rechner an. Genau dieses Detail entscheidet, ob eine Datenbank für die ganze Welt offen ist.')}
+
+<h2 id="terminal">Probier es aus</h2>
+<p>Das simulierte Terminal kennt die Befehle zur Fehlersuche. Arbeite seine Missionen durch:</p>
+<div data-widget="terminal"></div>
+
+<h2 id="toolbox">Der Rest des Werkzeugkastens</h2>
+<div class="tbl-wrap"><table class="tbl">
+<tr><th>Befehl</th><th>Beantwortet die Frage</th></tr>
+<tr><td><code>ping -c 3 host</code></td><td>Ist der Host erreichbar und wie lange dauert ein Hin und Zurück?</td></tr>
+<tr><td><code>traceroute host</code> / <code>mtr host</code></td><td>Welche Router liegen auf dem Weg und wo wird es langsam?</td></tr>
+<tr><td><code>dig +short example.com A</code></td><td>Was sagt DNS? (<code>@1.1.1.1</code> fragt einen bestimmten Server)</td></tr>
+<tr><td><code>curl -v https://host</code></td><td>Antwortet der Webserver? Zeigt TLS- und HTTP-Header.</td></tr>
+<tr><td><code>nc -zv host 443</code></td><td>Ist dieser TCP-Port offen?</td></tr>
+<tr><td><code>sudo tcpdump -ni eth0 port 53</code></td><td>Welche Pakete sind wirklich auf der Leitung?</td></tr>
+</table></div>
+
+${deep('Dinge ändern (und dauerhaft machen)', `
+<p><code>ip</code> kann das Netzwerk auch ändern, aber nur bis zum nächsten Neustart:</p>
+<pre class="code"><span class="k">$</span> sudo ip addr add 10.0.0.5/24 dev eth1
+<span class="k">$</span> sudo ip link set eth1 up
+<span class="k">$</span> sudo ip route add 10.20.0.0/16 via 10.0.0.1</pre>
+<p>Dauerhafte Einstellungen gehören in den Netzwerk-Manager der Distribution: <strong>netplan</strong>-YAML unter Ubuntu, <strong>NetworkManager</strong> (<code>nmcli</code>) auf Desktops oder Dateien für <code>systemd-networkd</code>. Firewall-Regeln übernimmt <strong>nftables</strong> (<code>nft list ruleset</code>), der Nachfolger von iptables.</p>`)}
+${deep('Netzwerk-Namespaces: So bekommen Container ihr eigenes Netz', `
+<p>Ein <strong>Netzwerk-Namespace</strong> ist eine eigene Kopie des ganzen Netzwerk-Stacks: eigene Schnittstellen, Routen und Firewall. Docker und Kubernetes nutzen sie, damit jeder Container nur sein eigenes <code>eth0</code> sieht.</p>
+<pre class="code"><span class="k">$</span> sudo ip netns add lab
+<span class="k">$</span> sudo ip link add veth0 type veth peer name veth1   <span class="c"># ein virtuelles Kabel</span>
+<span class="k">$</span> sudo ip link set veth1 netns lab                  <span class="c"># ein Ende in den Namespace stecken</span>
+<span class="k">$</span> sudo ip netns exec lab ip addr                     <span class="c"># einen Befehl darin ausführen</span></pre>`)}
+`,
+    quiz: [
+      { q: 'Welcher Befehl zeigt die Linux-Routing-Tabelle?', a: ['ip addr', 'ip route', 'ss -t', 'dig'], c: 1, why: '`ip route` listet die Routen auf, einschließlich des Standard-Gateways.' },
+      { q: '`ss -tulpn` zeigt einen Dienst auf 127.0.0.1:5432. Wer kann sich verbinden?', a: ['Jeder im Internet', 'Nur Programme auf demselben Rechner', 'Nur das lokale Subnetz', 'Niemand, er ist geschlossen'], c: 1, why: '127.0.0.1 ist die Loopback-Adresse: Nur lokale Prozesse erreichen sie.' },
+      { q: 'Welches Werkzeug zeigt die tatsächlichen Pakete auf einer Schnittstelle?', a: ['tcpdump', 'ip neigh', 'curl', 'ping'], c: 0, why: 'tcpdump zeichnet Pakete auf und gibt sie aus; Wireshark ist sein grafischer Verwandter.' },
+      { q: 'Was hat ifconfig und netstat unter modernem Linux ersetzt?', a: ['ipconfig und nslookup', 'ip und ss', 'nmap und mtr', 'route und arp'], c: 1, why: 'iproute2 brachte `ip` (Adressen, Links, Routen) und `ss` (Sockets).' },
+    ],
+  },
+  {
+    id: 'bgp', level: 'pro', icon: '🌐', color: '#4cc9ff', minutes: 13,
+    title: 'BGP: der Kleber des Internets',
+    summary: 'Autonome Systeme, Peering und Transit, Pfadwahl und was passiert, wenn Routen gekapert werden.',
+    body: `
+<h2 id="as">Ein Netz aus Netzen</h2>
+<p>Das Internet hat keine Mitte. Es besteht aus rund 75 000 unabhängigen Netzen, den <strong>autonomen Systemen</strong> (AS). Jedes wird von einer Organisation betrieben und hat eine <strong>AS-Nummer</strong>: Die Deutsche Telekom ist AS3320, Cloudflare AS13335, Google AS15169. Innerhalb seines AS routet ein Betreiber, wie er will (OSPF, IS-IS). <em>Zwischen</em> den AS gibt es genau ein Protokoll: <strong>BGP</strong>, das Border Gateway Protocol.</p>
+${analogy('Jedes AS ist ein Land mit eigenem Straßennetz. BGP sind die Grenzabkommen: Welcher Nachbar transportiert Verkehr zu welchen Zielen, und zu welchen Bedingungen?')}
+
+<h2 id="announce">Präfixe ankündigen</h2>
+<p>Jedes AS <strong>kündigt</strong> seinen Nachbarn die IP-Präfixe an, die ihm gehören. AS13335 sagt zum Beispiel: „Ich habe 104.16.0.0/13“. Die Nachbarn geben die Ankündigung weiter und hängen jeweils ihre eigene AS-Nummer an den <strong>AS-Pfad</strong>. Ein weit entfernter Router lernt vielleicht:</p>
+<pre class="code">104.16.0.0/13  via AS3320 AS1299 AS13335
+104.16.0.0/13  via AS6939 AS13335         <span class="c"># kürzerer AS-Pfad</span></pre>
+<p>Über den AS-Pfad vermeidet BGP auch Schleifen: Ein Router verwirft jede Route, deren Pfad schon seine eigene AS-Nummer enthält.</p>
+
+<h2 id="choose">Einen Pfad wählen</h2>
+<p>BGP ist ein <strong>Pfadvektor</strong>-Protokoll und entscheidet zuerst nach <em>Richtlinien</em>, nicht nach Geschwindigkeit. Vereinfachte Reihenfolge:</p>
+<ol>
+<li>Höchste <strong>Local Preference</strong>: die geschäftliche Entscheidung des Betreibers („nimm die Kundenleitung, die bezahlt uns“).</li>
+<li>Kürzester <strong>AS-Pfad</strong>.</li>
+<li>Niedrigster <strong>MED</strong>: ein Hinweis des Nachbarn, welchen seiner Eingänge man nutzen soll.</li>
+<li>Dann Gleichstandsregeln wie eBGP vor iBGP, nächster Ausgang, niedrigste Router-ID.</li>
+</ol>
+${note('BGP-Sitzungen laufen über <strong>TCP-Port 179</strong> zwischen zwei konfigurierten Nachbarn. Nichts wird automatisch gefunden; jedes Peering wird von Hand eingerichtet.')}
+
+<h2 id="money">Transit, Peering und Kunden</h2>
+<ul>
+<li><strong>Transit</strong>: Du bezahlst ein größeres Netz dafür, deinen Verkehr ins gesamte Internet zu tragen.</li>
+<li><strong>Peering</strong>: Zwei Netze tauschen kostenlos Verkehr für ihre jeweiligen Kunden aus, oft an einem <strong>Internet-Knoten</strong> (IXP) wie dem DE-CIX in Frankfurt.</li>
+<li>Faustregel: Kundenrouten an alle ankündigen, Routen von Peers und Providern aber nur an die eigenen Kunden. Wer das bricht, erzeugt ein <strong>Route Leak</strong>.</li>
+</ul>
+
+<h2 id="hijack">Wenn BGP schiefgeht</h2>
+<p>BGP glaubt, was die Nachbarn sagen. Kündigt ein AS das Präfix eines anderen an, oder ein <em>spezifischeres</em> (ein /24 in dessen /22 gewinnt, weil Router den längsten Treffer bevorzugen), fließt Verkehr an den falschen Ort. Das ist ein <strong>BGP-Hijack</strong>. Bekannte Fälle: Pakistan Telecom legte 2008 versehentlich YouTube weltweit lahm, und 2021 zog Facebook seine eigenen Routen zurück und verschwand für sechs Stunden aus dem Internet.</p>
+${warn('Die Abwehr heißt <strong>RPKI</strong>: Eigentümer signieren, welches AS ihre Präfixe ankündigen darf (eine ROA), und Router verwerfen Ankündigungen, die die Prüfung nicht bestehen. Die Verbreitung wächst, ist aber noch nicht flächendeckend.')}
+
+${deep('iBGP, Route Reflectors und Anycast', `
+<p><strong>eBGP</strong> läuft zwischen AS; <strong>iBGP</strong> verteilt die gelernten Routen an alle Grenzrouter innerhalb eines AS. Weil iBGP Routen nicht zwischen internen Nachbarn weitergibt, setzen große Netze <strong>Route Reflectors</strong> statt eines Vollvermaschung ein.</p>
+<p><strong>Anycast</strong> nutzt BGP mit Absicht: Viele Rechenzentren kündigen dasselbe Präfix an (zum Beispiel 1.1.1.1), und jeder Nutzer wird zum nächstgelegenen geleitet. DNS-Root-Server und CDNs funktionieren so.</p>`)}
+`,
+    quiz: [
+      { q: 'Was verbindet BGP?', a: ['Hosts innerhalb eines LANs', 'Autonome Systeme', 'Switch-Ports', 'DNS-Server mit Resolvern'], c: 1, why: 'BGP ist das Routing-Protokoll zwischen autonomen Systemen, also zwischen unabhängigen Netzen.' },
+      { q: 'Ein Angreifer kündigt 203.0.113.0/24 an, das Opfer 203.0.113.0/22. Wohin geht Verkehr an 203.0.113.10?', a: ['Zum Opfer, es war zuerst da', 'Zum Angreifer: Das spezifischere Präfix gewinnt', 'Er wird gleichmäßig aufgeteilt', 'Nirgendwohin, die Routen heben sich auf'], c: 1, why: 'Router nutzen den längsten Präfix-Treffer, also schlägt das /24 das /22. Deshalb funktionieren Hijacks mit spezifischeren Präfixen.' },
+      { q: 'Welchen Port und welches Transportprotokoll nutzt eine BGP-Sitzung?', a: ['UDP 179', 'TCP 179', 'TCP 443', 'UDP 520'], c: 1, why: 'BGP-Nachbarn sprechen über eine TCP-Verbindung auf Port 179.' },
+      { q: 'Was schützt vor Ankündigungen von Präfixen, die einem nicht gehören?', a: ['TLS', 'RPKI-Ursprungsprüfung', 'NAT', 'DNSSEC'], c: 1, why: 'Mit RPKI signieren Eigentümer, welches AS ein Präfix ankündigen darf; Router verwerfen ungültige Ankündigungen.' },
+    ],
+  },
+  {
+    id: 'containers', level: 'pro', icon: '🐳', color: '#4cc9ff', minutes: 14,
+    title: 'Docker- & Kubernetes-Netzwerke',
+    summary: 'Bridge-Netze, veröffentlichte Ports, Pods, Services und Ingress: wie Container einander finden.',
+    body: `
+<h2 id="docker">Jeder Container hat sein eigenes Netz</h2>
+<p>Jeder Docker-Container läuft in einem eigenen <strong>Netzwerk-Namespace</strong>: Er hat sein eigenes <code>eth0</code>, seine eigene IP und sein eigenes <code>localhost</code>. Standardmäßig steckt Docker ihn ins <strong>Bridge</strong>-Netz <code>docker0</code>, einen virtuellen Switch auf dem Host, meist mit 172.17.0.0/16. Der Host übersetzt diesen privaten Bereich per NAT nach außen, genau wie ein Heimrouter.</p>
+<pre class="code"><span class="k">$</span> docker run -d --name web -p 8080:80 nginx
+<span class="k">$</span> docker inspect -f '{{.NetworkSettings.IPAddress}}' web
+<span class="c">172.17.0.2</span></pre>
+${analogy('Der Host ist ein Mehrfamilienhaus mit einer Adresse. <code>-p 8080:80</code> ist das Klingelschild: „Bei 8080 klingeln, um die Wohnung mit der Tür 80 zu erreichen.“')}
+
+<h2 id="ports">Ports veröffentlichen</h2>
+<p>Von außen erreicht niemand 172.17.0.2. <code>-p 8080:80</code> sagt Docker, dass Port 8080 des Hosts an Port 80 im Container weitergeleitet wird (Portweiterleitung, DNAT). Format: <code>host:container</code>.</p>
+${warn('<code>-p 5432:5432</code> veröffentlicht auf <em>allen</em> Schnittstellen des Hosts, und Dockers Regeln können eine Host-Firewall wie ufw umgehen. Für etwas, das nur der Host erreichen soll, schreib <code>-p 127.0.0.1:5432:5432</code>.')}
+
+<h2 id="dns">Container sprechen miteinander</h2>
+<p>In einem <strong>eigenen Netzwerk</strong> (<code>docker network create app</code>, oder automatisch in jedem Docker-Compose-Projekt) betreibt Docker einen kleinen DNS-Server: Container erreichen einander <strong>über ihren Namen</strong>. Der Container <code>web</code> verbindet sich mit <code>db:5432</code>, und dafür muss kein Port veröffentlicht werden.</p>
+<pre class="code"><span class="c"># compose.yaml</span>
+services:
+  web: { image: myapp, ports: [<span class="s">"8080:80"</span>] }   <span class="c"># von außen erreichbar</span>
+  db:  { image: postgres }                    <span class="c"># nur intern als db:5432 erreichbar</span></pre>
+
+<h2 id="k8s">Kubernetes: Pods und Services</h2>
+<p>Kubernetes fasst Container zu <strong>Pods</strong> zusammen. Jeder Pod bekommt eine eigene IP, und jeder Pod erreicht jeden anderen ohne NAT, über alle Knoten hinweg. Ein <strong>CNI-Plugin</strong> (Calico, Cilium, Flannel …) baut dieses flache Netz.</p>
+<p>Pods kommen und gehen und wechseln dabei ihre IP, deshalb spricht man sie nie direkt an. Ein <strong>Service</strong> liefert eine feste virtuelle IP und einen DNS-Namen (<code>db.shop.svc.cluster.local</code>) und verteilt die Last auf die Pods mit passenden Labels.</p>
+<div class="tbl-wrap"><table class="tbl">
+<tr><th>Service-Typ</th><th>Erreichbar von</th></tr>
+<tr><td><code>ClusterIP</code> (Standard)</td><td>nur innerhalb des Clusters</td></tr>
+<tr><td><code>NodePort</code></td><td>einem Port (30000–32767) auf jedem Knoten</td></tr>
+<tr><td><code>LoadBalancer</code></td><td>einem externen Load Balancer des Cloud-Anbieters</td></tr>
+</table></div>
+
+<h2 id="ingress">Ingress: ein Eingang für HTTP</h2>
+<p>Statt eines Load Balancers pro Service ist ein <strong>Ingress</strong> (oder die neuere Gateway API) ein L7-Router: <code>shop.example/</code> geht an den Service <code>web</code>, <code>shop.example/api</code> an <code>api</code>, und TLS wird an einer Stelle beendet. <strong>NetworkPolicies</strong> sind die Firewall: „Nur Pods mit dem Label <code>app=web</code> dürfen mit <code>db</code> auf 5432 sprechen.“</p>
+
+${deep('Wie ein Service wirklich funktioniert: kube-proxy', `
+<p>Eine ClusterIP existiert auf keiner Schnittstelle. <strong>kube-proxy</strong> (oder eBPF bei Cilium) schreibt auf jedem Knoten NAT-Regeln: Ein Paket an 10.96.12.7:5432 wird auf eine der echten Pod-IPs umgeschrieben, zufällig ausgewählt. Die Service-IP ist ein Versprechen, das Firewall-Regeln einlösen.</p>`)}
+`,
+    quiz: [
+      { q: 'Was macht `docker run -p 8080:80 nginx`?', a: ['Container-Port 8080 auf Host-Port 80', 'Host-Port 8080 wird an Container-Port 80 weitergeleitet', 'Öffnet beide Ports am Internet-Router', 'Begrenzt nginx auf 80 Verbindungen'], c: 1, why: 'Das Format ist host:container, also leitet Port 8080 des Hosts an Port 80 im Container weiter.' },
+      { q: 'Wie erreicht der Web-Container in Docker Compose den Datenbank-Service `db`?', a: ['Nur über einen veröffentlichten Port auf dem Host', 'Über den Namen db im gemeinsamen Netz', 'Über 127.0.0.1', 'Ohne Kubernetes gar nicht'], c: 1, why: 'Eigene Netzwerke haben eingebautes DNS, Service-Namen werden zu Container-IPs aufgelöst.' },
+      { q: 'Welches Kubernetes-Objekt liefert eine feste IP und einen Namen vor wechselnden Pods?', a: ['Deployment', 'Service', 'ConfigMap', 'Namespace'], c: 1, why: 'Ein Service behält eine feste virtuelle IP und einen DNS-Namen und verteilt auf passende Pods.' },
+      { q: 'Welcher Service-Typ ist nur innerhalb des Clusters erreichbar?', a: ['LoadBalancer', 'NodePort', 'ClusterIP', 'Ingress'], c: 2, why: 'ClusterIP, der Standard, ist eine interne virtuelle IP.' },
+    ],
+  },
+  {
+    id: 'cloud-vpc', level: 'pro', icon: '☁️', color: '#8b7bff', minutes: 13,
+    title: 'Cloud-Netzwerke: VPCs',
+    summary: 'Dein eigenes privates Netz in der Cloud: Subnetze, Routing-Tabellen, Internet- und NAT-Gateways, Security Groups.',
+    body: `
+<h2 id="vpc">Ein Rechenzentrum aus Software</h2>
+<p>In AWS, Azure („VNet“) oder Google Cloud steckst du keine Kabel. Du legst eine <strong>VPC</strong> (Virtual Private Cloud) an: ein abgeschottetes privates Netz mit einem Adressbereich deiner Wahl, zum Beispiel <code>10.0.0.0/16</code>. Alles, was du baust, lebt darin, und der Verkehr anderer sieht es nicht.</p>
+${analogy('Eine VPC ist ein eingezäuntes Grundstück. Subnetze sind die Gebäude darauf, Routing-Tabellen die Wegweiser und Gateways die Tore im Zaun.')}
+
+<h2 id="subnets">Öffentliche und private Subnetze</h2>
+<p>Du teilst die VPC in <strong>Subnetze</strong>, jedes in einer <strong>Availability Zone</strong> (einem eigenen Rechenzentrum). Ob ein Subnetz „öffentlich“ ist, hängt nur an seiner Routing-Tabelle:</p>
+<div class="tbl-wrap"><table class="tbl">
+<tr><th>Subnetz</th><th>Routing-Tabelle</th><th>Typischer Inhalt</th></tr>
+<tr><td>öffentlich 10.0.1.0/24</td><td><code>0.0.0.0/0 → Internet-Gateway</code></td><td>Load Balancer, Bastion-Host</td></tr>
+<tr><td>privat 10.0.2.0/24</td><td><code>0.0.0.0/0 → NAT-Gateway</code></td><td>App-Server</td></tr>
+<tr><td>isoliert 10.0.3.0/24</td><td>nur die lokale VPC-Route</td><td>Datenbanken</td></tr>
+</table></div>
+
+<h2 id="gateways">Gateways</h2>
+<ul>
+<li><strong>Internet-Gateway</strong> (IGW): Internetzugang in beide Richtungen für Instanzen mit öffentlicher IP.</li>
+<li><strong>NAT-Gateway</strong>: Private Instanzen können nach außen (Updates, APIs), aber von außen kann niemand eine Verbindung hinein aufbauen. Das ist das NAT des Heimrouters als Dienst.</li>
+<li><strong>Peering, Transit Gateway, VPN</strong>: verbinden VPCs miteinander oder mit deinem Büro.</li>
+</ul>
+
+<h2 id="sg">Security Groups und Netzwerk-ACLs</h2>
+<p>Eine <strong>Security Group</strong> ist eine zustandsbehaftete Firewall an jeder Instanz: Du listest nur auf, was <em>hinein darf</em> (zum Beispiel TCP 443 von überall, TCP 5432 nur von der Security Group der App-Server), und Antworten sind automatisch erlaubt. <strong>Netzwerk-ACLs</strong> sitzen am Subnetz, sind zustandslos und haben nummerierte Erlauben- und Verweigern-Regeln.</p>
+${warn('Der klassische Cloud-Einbruch ist kein raffinierter Hack, sondern eine Security Group, die <code>0.0.0.0/0</code> auf SSH oder einen Datenbank-Port erlaubt. Verweise lieber auf andere Security Groups statt auf breite IP-Bereiche.')}
+
+${deep('Adressbereiche planen', `
+<p>Wähle VPC-Bereiche, die sich nicht mit deinem Büro oder anderen VPCs überschneiden, die du irgendwann verbinden könntest: Überlappende Bereiche lassen sich nicht zueinander routen. Lass Platz: ein /16 pro VPC, aufgeteilt in /20- oder /24-Subnetze, ist üblich. Die Cloud reserviert in jedem Subnetz ein paar Adressen (AWS: die ersten vier und die letzte).</p>`)}
+`,
+    quiz: [
+      { q: 'Was macht ein Subnetz in einer VPC „öffentlich“?', a: ['Sein Name', 'Eine Route 0.0.0.0/0 zu einem Internet-Gateway', 'Ein /24-Präfix', 'Ein laufender Webserver'], c: 1, why: 'Öffentlich heißt: Die Routing-Tabelle des Subnetzes schickt Internetverkehr an das Internet-Gateway.' },
+      { q: 'App-Server in einem privaten Subnetz sollen Updates laden, aber nicht aus dem Internet erreichbar sein. Was brauchen sie?', a: ['Eine Route zum Internet-Gateway', 'Eine Route zum NAT-Gateway', 'Je eine öffentliche IP', 'Ein größeres Subnetz'], c: 1, why: 'Ein NAT-Gateway erlaubt ausgehende Verbindungen und blockiert unaufgeforderte eingehende.' },
+      { q: 'Wie gehen Security Groups mit Antwortverkehr um?', a: ['Antworten muss man ausdrücklich erlauben', 'Sie sind zustandsbehaftet: Antworten sind automatisch erlaubt', 'Antworten laufen immer über NAT', 'Sie blockieren alle Antworten'], c: 1, why: 'Security Groups verfolgen Verbindungen, also ist der Rückverkehr einer erlaubten Verbindung zugelassen.' },
+      { q: 'Warum sollten zwei VPCs, die du verbinden willst, nicht beide 10.0.0.0/16 nutzen?', a: ['Es kostet mehr', 'Überlappende Bereiche lassen sich nicht zueinander routen', 'AWS verbietet es', 'DNS geht kaputt'], c: 1, why: 'Ein Router kann nicht unterscheiden, auf welcher Seite 10.0.1.5 liegt, wenn beide Netze denselben Bereich nutzen.' },
+    ],
+  },
 ];

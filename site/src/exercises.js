@@ -77,6 +77,18 @@ function matchRecords() {
     why: tr('Record types tell resolvers what kind of answer they hold.', 'Eintragstypen sagen Resolvern, welche Art von Antwort sie enthalten.') };
 }
 
+const MATCHES = [
+  { mod: 'linux-net', q: tr('Match each Linux command to what it shows.', 'Ordne jedem Linux-Befehl zu, was er zeigt.'), pairs: [['ip route', tr('the routing table', 'die Routing-Tabelle')], ['ss -tulpn', tr('listening ports and their processes', 'lauschende Ports und ihre Prozesse')], ['ip neigh', tr('the ARP / neighbour cache', 'den ARP- bzw. Nachbar-Cache')], ['tcpdump', tr('raw packets on an interface', 'rohe Pakete an einer Schnittstelle')], ['dig', tr('DNS answers', 'DNS-Antworten')], ['ip addr', tr('interface addresses', 'Adressen der Schnittstellen')]],
+    why: tr('iproute2 (ip, ss) shows the local stack; dig asks DNS; tcpdump shows what is really on the wire.', 'iproute2 (ip, ss) zeigt den lokalen Stack; dig fragt DNS; tcpdump zeigt, was wirklich auf der Leitung ist.') },
+  { mod: 'containers', q: tr('Match each Kubernetes object to its job.', 'Ordne jedem Kubernetes-Objekt seine Aufgabe zu.'), pairs: [['Pod', tr('one or more containers with one IP', 'ein oder mehrere Container mit einer IP')], ['Service', tr('stable IP and name in front of pods', 'feste IP und Name vor Pods')], ['Ingress', tr('HTTP routing by host and path', 'HTTP-Routing nach Host und Pfad')], ['NetworkPolicy', tr('firewall rules between pods', 'Firewall-Regeln zwischen Pods')], ['CNI plugin', tr('builds the flat pod network', 'baut das flache Pod-Netz')]],
+    why: tr('Pods run, Services give them a stable address, Ingress routes HTTP in, NetworkPolicies decide who may talk.', 'Pods laufen, Services geben ihnen eine feste Adresse, Ingress leitet HTTP hinein, NetworkPolicies entscheiden, wer sprechen darf.') },
+  { mod: 'cloud-vpc', q: tr('Match each cloud building block to its role.', 'Ordne jedem Cloud-Baustein seine Rolle zu.'), pairs: [[tr('Internet gateway', 'Internet-Gateway'), tr('two-way Internet for public subnets', 'Internet in beide Richtungen für öffentliche Subnetze')], [tr('NAT gateway', 'NAT-Gateway'), tr('outbound-only Internet for private subnets', 'nur ausgehendes Internet für private Subnetze')], ['Security Group', tr('stateful firewall on an instance', 'zustandsbehaftete Firewall an einer Instanz')], [tr('Network ACL', 'Netzwerk-ACL'), tr('stateless rules on a subnet', 'zustandslose Regeln an einem Subnetz')], [tr('Route table', 'Routing-Tabelle'), tr('decides where a subnet’s traffic goes', 'entscheidet, wohin der Verkehr eines Subnetzes geht')]],
+    why: tr('Gateways are the doors, route tables point at them, Security Groups and NACLs filter.', 'Gateways sind die Tore, Routing-Tabellen zeigen auf sie, Security Groups und NACLs filtern.') },
+  { mod: 'bgp', q: tr('Match each BGP term to its meaning.', 'Ordne jedem BGP-Begriff seine Bedeutung zu.'), pairs: [['AS', tr('one network under one operator', 'ein Netz unter einem Betreiber')], [tr('AS path', 'AS-Pfad'), tr('list of networks a route passed', 'Liste der Netze, die eine Route durchlief')], ['Peering', tr('free traffic exchange between two networks', 'kostenloser Verkehrsaustausch zweier Netze')], ['Transit', tr('paid access to the whole Internet', 'bezahlter Zugang zum ganzen Internet')], ['RPKI', tr('signed proof of who may announce a prefix', 'signierter Nachweis, wer ein Präfix ankündigen darf')]],
+    why: tr('ASes announce prefixes, the AS path records the route, business deals decide who carries what, RPKI guards against hijacks.', 'AS kündigen Präfixe an, der AS-Pfad zeichnet den Weg auf, Geschäftsbeziehungen entscheiden, wer was transportiert, RPKI schützt vor Hijacks.') },
+];
+const match = (m) => ({ kind: 'match', mod: m.mod, q: m.q, pairs: shuffle(m.pairs).slice(0, 4), why: m.why });
+
 /* ---------------- put in order ---------------- */
 const SEQUENCES = [
   { mod: 'tcp-udp', q: tr('Put the TCP connection setup in order.', 'Bring den TCP-Verbindungsaufbau in die richtige Reihenfolge.'), steps: ['SYN', 'SYN-ACK', 'ACK', tr('Data', 'Daten')],
@@ -89,12 +101,17 @@ const SEQUENCES = [
     why: tr('Name → address first, then a connection, then encryption, and only then the request itself.', 'Erst Name → Adresse, dann Verbindung, dann Verschlüsselung und erst dann die eigentliche Anfrage.') },
   { mod: 'layers', q: tr('A web request leaves your laptop. Order the headers as they are added.', 'Eine Web-Anfrage verlässt deinen Laptop. Ordne die Header, wie sie hinzukommen.'), steps: ['HTTP', 'TCP', 'IP', 'Ethernet'],
     why: tr('Encapsulation goes top-down: each lower layer wraps everything above it.', 'Kapselung geht von oben nach unten: Jede tiefere Schicht verpackt alles darüber.') },
+  { mod: 'cloud-vpc', q: tr('A server in a private subnet downloads an update. Order the hops its request takes.', 'Ein Server in einem privaten Subnetz lädt ein Update. Ordne die Stationen seiner Anfrage.'), steps: [tr('Private instance', 'Private Instanz'), tr('Subnet route table (0.0.0.0/0 → NAT)', 'Routing-Tabelle des Subnetzes (0.0.0.0/0 → NAT)'), tr('NAT gateway in a public subnet', 'NAT-Gateway im öffentlichen Subnetz'), tr('Internet gateway', 'Internet-Gateway'), 'Internet'],
+    why: tr('The private route sends the packet to NAT, which sits in a public subnet whose route leads to the Internet gateway.', 'Die private Route schickt das Paket zum NAT-Gateway; das sitzt in einem öffentlichen Subnetz, dessen Route zum Internet-Gateway führt.') },
+  { mod: 'containers', q: tr('A browser opens a site running in Kubernetes. Order the hops.', 'Ein Browser öffnet eine Seite, die in Kubernetes läuft. Ordne die Stationen.'), steps: [tr('Cloud load balancer', 'Load Balancer der Cloud'), 'Ingress', 'Service', 'Pod'],
+    why: tr('External traffic enters through the load balancer, Ingress picks the Service by host/path, the Service picks a Pod.', 'Externer Verkehr kommt über den Load Balancer, Ingress wählt den Service nach Host/Pfad, der Service wählt einen Pod.') },
 ];
 const order = (s) => ({ kind: 'order', ...s });
 
 const ALL = [
   ['subnetting', typeNetwork], ['subnetting', typeBroadcast], ['subnetting', typeHosts], ['ipv6', typeIpv6],
   ['tcp-udp', matchPorts], ['layers', matchLayers], ['dns', matchRecords],
+  ...MATCHES.map((m) => [m.mod, () => match(m)]),
   ...SEQUENCES.map((s) => [s.mod, () => order(s)]),
 ];
 
