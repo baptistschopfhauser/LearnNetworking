@@ -30,7 +30,7 @@ export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', 
 export const PROGRESS_VERSION = 2;
 const KEY = 'packetcraft.v2';
 try { localStorage.removeItem('packetcraft.v1'); } catch { /* storage blocked */ }
-const defaultState = { v: PROGRESS_VERSION, goal: 30, days: {}, xp: 0, done: {}, quiz: {}, games: {}, awarded: {}, cards: {}, exams: [], daily: { date: '', fresh: 0 } };
+const defaultState = { v: PROGRESS_VERSION, goal: 30, days: {}, xp: 0, done: {}, quiz: {}, games: {}, awarded: {}, cards: {}, exams: [], freezes: 0, frozen: {}, bestStreak: 0, bestLeague: 0, frame: '', daily: { date: '', fresh: 0 } };
 let state = load();
 
 function load() {
@@ -59,13 +59,15 @@ export const store = {
   },
   /** Repeatable XP (practice, flashcards); counts toward today's goal. `quiet` skips the toast for rapid-fire sources. */
   addXP(xp, label, quiet = false) {
+    if (isBoost()) { xp *= 2; label = `${label || 'Nice!'} · ×2`; }
     const d = dayKey();
     const before = state.days[d] || 0;
     state.xp += xp;
     state.days[d] = before + xp;
+    state.bestStreak = Math.max(state.bestStreak || 0, store.streak());
     save();
     if (!quiet) toast(`<span>${esc(label || 'Nice!')}</span> <b>+${xp} XP</b>`, 'xp');
-    if (before < state.goal && state.days[d] >= state.goal) setTimeout(() => toast(`🔥 <span>${tr('Daily goal reached! Streak', 'Tagesziel erreicht! Serie')}</span> <b>${dayStreak(state.days)}</b>`, 'xp'), 900);
+    if (before < state.goal && state.days[d] >= state.goal) setTimeout(() => toast(`🔥 <span>${tr('Daily goal reached! Streak', 'Tagesziel erreicht! Serie')}</span> <b>${store.streak()}</b>`, 'xp'), 900);
   },
   markDone(moduleId) {
     if (!state.done[moduleId]) {
@@ -84,6 +86,18 @@ export const store = {
   /** Replace all progress (e.g. with the copy loaded from the user's account). */
   replace(data) { state = { ...structuredClone(defaultState), ...data }; save(); },
   onSave(fn) { onSave = fn; },
+  /** Current day streak; days covered by a streak freeze keep it alive. */
+  streak: () => dayStreak(state.days, 1, Date.now(), state.frozen),
+  /** Spend streak freezes on the days missed since the last learning day (if there are enough). */
+  useFreezes() {
+    const keys = freezeGap(state.days, state.frozen, state.freezes || 0);
+    for (const k of keys) state.frozen[k] = true;
+    state.freezes -= keys.length;
+    state.bestStreak = Math.max(state.bestStreak || 0, store.streak());
+    save();
+    if (!keys.length) return;
+    setTimeout(() => toast(`🧊 <span>${tr(`Streak freeze used: your ${store.streak()}-day streak is safe`, `Serien-Schutz eingesetzt: Deine Serie von ${store.streak()} Tagen bleibt`)}</span>`, 'xp'), 600);
+  },
   /** Persist after mutating state returned by get(). */
   save() { save(); },
 };
@@ -92,12 +106,33 @@ export const store = {
 /** Local calendar day as YYYY-MM-DD (so the day flips at the user's midnight, not UTC). */
 export const dayKey = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 /** Pure: consecutive days (ending today, or yesterday if today has no XP yet) with at least `minXP` XP. Like Duolingo, any learning keeps the streak; the daily goal is separate, so raising it never breaks a streak. */
-export function dayStreak(days, minXP = 1, now = Date.now()) {
+export function dayStreak(days, minXP = 1, now = Date.now(), frozen = {}) {
   const n0 = new Date(now);
-  const met = (k) => (days[dayKey(new Date(n0.getFullYear(), n0.getMonth(), n0.getDate() - k))] || 0) >= minXP; // calendar math, safe across DST
+  const key = (k) => dayKey(new Date(n0.getFullYear(), n0.getMonth(), n0.getDate() - k)); // calendar math, safe across DST
+  const met = (k) => (days[key(k)] || 0) >= minXP;
   let k = met(0) ? 0 : 1, n = 0;
-  while (met(k)) { n++; k++; }
+  while (met(k) || frozen[key(k)]) { if (met(k)) n++; k++; } // a frozen day bridges the gap but doesn't count
   return n;
+}
+/** Pure: the missed days (before today) a streak freeze would have to cover, or [] if there's no streak to save or not enough freezes. */
+export function freezeGap(days, frozen, freezes, now = Date.now()) {
+  const n0 = new Date(now);
+  const key = (k) => dayKey(new Date(n0.getFullYear(), n0.getMonth(), n0.getDate() - k));
+  const ok = (k) => (days[key(k)] || 0) > 0 || frozen[key(k)];
+  let k = 1;
+  while (k <= 30 && !ok(k)) k++;
+  const gap = k - 1;
+  return gap && gap <= freezes && k <= 30 ? Array.from({ length: gap }, (_, i) => key(i + 1)) : [];
+}
+/** Double XP on Saturdays and Sundays. */
+export const isBoost = (now = Date.now()) => [0, 6].includes(new Date(now).getDay());
+/** Pure: k distinct indices below n from a seed, the same on every device (duels). */
+export function seededPicks(seed, n, k) {
+  let a = seed >>> 0;
+  const rnd = () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; // mulberry32
+  const idx = Array.from({ length: n }, (_, i) => i);
+  for (let i = 0; i < Math.min(k, n); i++) { const j = i + Math.floor(rnd() * (n - i)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+  return idx.slice(0, k);
 }
 export const todayXP = () => state.days[dayKey()] || 0;
 /** Local Monday of the week containing `now` (YYYY-MM-DD): leaderboard weeks run Monday to Sunday. */
@@ -126,7 +161,7 @@ export function renderXP() {
   const ring = document.getElementById('xp-ring-fg');
   if (!t || !ring) return;
   const { lvl, into, need } = levelInfo();
-  const streak = dayStreak(state.days);
+  const streak = store.streak();
   t.textContent = `${streak ? `🔥${streak} · ` : ''}${state.xp} XP`;
   ring.style.strokeDashoffset = String(94.25 * (1 - into / need));
   document.getElementById('xp-chip').title = `Level ${lvl} — ${into}/${need} XP to next level`;

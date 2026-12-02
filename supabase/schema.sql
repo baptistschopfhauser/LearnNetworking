@@ -84,3 +84,73 @@ revoke execute on function public.rotate_leagues() from public, anon, authentica
 -- Run it every Sunday 21:55 UTC (= 22:55 / 23:55 German time, before the new week starts there).
 create extension if not exists pg_cron;
 select cron.schedule('packetcraft-leagues', '55 21 * * 0', 'select public.rotate_leagues()');
+
+-- ============ Phase 5: public profiles, friends, duels. Safe to run again. ============
+-- Stats shown on the public profile page (#/u/<id>); only visible when public = true (policy above).
+alter table public.profiles add column if not exists total_xp integer not null default 0 check (total_xp between 0 and 10000000);
+alter table public.profiles add column if not exists streak   integer not null default 0 check (streak between 0 and 100000);
+alter table public.profiles add column if not exists badges   integer not null default 0 check (badges between 0 and 1000);
+alter table public.profiles add column if not exists lessons  integer not null default 0 check (lessons between 0 and 1000);
+alter table public.profiles add column if not exists frame    text    not null default '' check (frame ~ '^[a-z]{0,12}$');
+grant insert (total_xp, streak, badges, lessons, frame) on public.profiles to authenticated;
+grant update (total_xp, streak, badges, lessons, frame) on public.profiles to authenticated;
+
+-- Who follows whom. You only see and change your own follows.
+create table if not exists public.follows (
+  follower   uuid not null references auth.users (id) on delete cascade,
+  followee   uuid not null references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (follower, followee),
+  check (follower <> followee)
+);
+alter table public.follows enable row level security;
+drop policy if exists "follows: own" on public.follows;
+create policy "follows: own" on public.follows for all using (auth.uid() = follower) with check (auth.uid() = follower);
+revoke all on public.follows from anon, authenticated;
+grant select, insert, delete on public.follows to authenticated;
+
+-- Duels: both players answer the same 7 questions (picked from `seed`), whoever scores more wins.
+-- Rows are created and scored only through the two functions below.
+create table if not exists public.duels (
+  id               uuid primary key default gen_random_uuid(),
+  seed             integer not null,
+  challenger       uuid not null references auth.users (id) on delete cascade,
+  opponent         uuid not null references auth.users (id) on delete cascade,
+  challenger_score smallint,
+  opponent_score   smallint,
+  created_at       timestamptz not null default now(),
+  check (challenger <> opponent)
+);
+alter table public.duels enable row level security;
+drop policy if exists "duels: players read" on public.duels;
+create policy "duels: players read" on public.duels for select using (auth.uid() in (challenger, opponent));
+revoke all on public.duels from anon, authenticated;
+grant select on public.duels to authenticated;
+create index if not exists duels_opponent on public.duels (opponent, created_at desc);
+create index if not exists duels_challenger on public.duels (challenger, created_at desc);
+
+create or replace function public.create_duel(p_opponent uuid) returns public.duels
+language plpgsql security definer set search_path = '' as $$
+declare d public.duels;
+begin
+  if auth.uid() is null then raise exception 'not signed in'; end if;
+  if not exists (select 1 from public.profiles where user_id = p_opponent and public) then raise exception 'opponent not found'; end if;
+  if (select count(*) from public.duels where challenger = auth.uid() and created_at > now() - interval '1 day') >= 20 then
+    raise exception 'too many duels today';
+  end if;
+  insert into public.duels (seed, challenger, opponent) values (floor(random() * 2147483647)::int, auth.uid(), p_opponent) returning * into d;
+  return d;
+end $$;
+
+-- Each player can set their own score once.
+create or replace function public.submit_duel_score(p_duel uuid, p_score integer) returns void
+language sql security definer set search_path = '' as $$
+  update public.duels set
+    challenger_score = case when challenger = auth.uid() and challenger_score is null then p_score else challenger_score end,
+    opponent_score   = case when opponent   = auth.uid() and opponent_score   is null then p_score else opponent_score   end
+  where id = p_duel and auth.uid() in (challenger, opponent) and p_score between 0 and 7;
+$$;
+revoke execute on function public.create_duel(uuid) from public, anon;
+revoke execute on function public.submit_duel_score(uuid, integer) from public, anon;
+grant execute on function public.create_duel(uuid) to authenticated;
+grant execute on function public.submit_duel_score(uuid, integer) to authenticated;

@@ -49,6 +49,7 @@ for (const de of MODULES_DE) {
   assert.equal((de.body.match(/data-widget/g) || []).length, (en.body.match(/data-widget/g) || []).length, `${de.id}: widget count differs`);
 }
 const { ORDER } = await import('../site/src/data/modules.js');
+for (const de of MODULES_DE) assert.equal(de.quiz.length, enById[de.id].quiz.length, `${de.id}: duels need the same number of quiz questions in both languages`);
 for (const list of [MODULES_EN, MODULES_DE]) assert.deepEqual(list.map((m) => m.id).sort(), [...ORDER].sort(), 'data/modules.js ORDER must list every lesson id exactly once');
 console.log(`selftest: course ok (${MODULES_EN.length} lessons, ${MODULES_DE.length} in German)`);
 
@@ -85,7 +86,7 @@ for (const [t] of GLOSSARY_EN) assert.ok(GLOSSARY_DE[t], `glossary term without 
 for (const k of Object.keys(GLOSSARY_DE)) assert.ok(GLOSSARY_EN.some(([t]) => t === k), `German glossary key without English term: ${k}`);
 console.log(`selftest: glossary ok (${GLOSSARY_EN.length} terms)`);
 
-import { dayStreak, dayKey, weekStart, weekXP } from '../site/src/core.js';
+import { dayStreak, dayKey, weekStart, weekXP, freezeGap, seededPicks, isBoost } from '../site/src/core.js';
 {
   const now = new Date(2026, 2, 30, 12).getTime(); // the day after the EU switch to summer time
   const ago = (k) => dayKey(new Date(2026, 2, 30 - k, 12));
@@ -101,6 +102,20 @@ import { dayStreak, dayKey, weekStart, weekXP } from '../site/src/core.js';
   const days = { '2026-03-29': 100, '2026-03-30': 5, '2026-04-01': 7, '2026-04-05': 3, '2026-04-06': 50 };
   assert.equal(weekXP(days, new Date(2026, 3, 5, 12).getTime()), 15); // Mon+Wed+Sun, not the Sunday before or the Monday after
   assert.equal(weekXP(days, now), 5);
+  // streak freeze: covers the missed days before today if there are enough freezes
+  const s = { [ago(3)]: 5, [ago(4)]: 5 };
+  assert.deepEqual(freezeGap(s, {}, 2, now), [ago(1), ago(2)]);
+  assert.deepEqual(freezeGap(s, {}, 1, now), []); // 2 missed days, 1 freeze: streak lost, freeze kept
+  assert.deepEqual(freezeGap({ [ago(1)]: 5 }, {}, 2, now), []); // nothing missed
+  assert.deepEqual(freezeGap({}, {}, 2, now), []); // no streak to save
+  assert.equal(dayStreak(s, 1, now, { [ago(1)]: true, [ago(2)]: true }), 2); // frozen days bridge but don't count
+  assert.equal(dayStreak({ ...s, [ago(0)]: 1 }, 1, now, { [ago(1)]: true, [ago(2)]: true }), 3);
+  assert.ok(isBoost(new Date(2026, 2, 29).getTime()) && !isBoost(now)); // Sunday yes, Monday no
+  // duel questions: same seed → same picks, distinct, in range
+  const pk = seededPicks(12345, 54, 7);
+  assert.deepEqual(pk, seededPicks(12345, 54, 7));
+  assert.equal(new Set(pk).size, 7); assert.ok(pk.every((i) => i >= 0 && i < 54));
+  assert.notDeepEqual(pk, seededPicks(54321, 54, 7));
   assert.equal(dayStreak({ [ago(2)]: 30 }, 30, now), 0); // missed yesterday: streak lost
   console.log('selftest: daily streak ok');
 }
