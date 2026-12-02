@@ -1,3 +1,4 @@
+import { tr } from './i18n.js';
 // Shared helpers: DOM, progress store, toasts.
 
 export const $ = (sel, root = document) => root.querySelector(sel);
@@ -29,7 +30,7 @@ export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', 
 export const PROGRESS_VERSION = 2;
 const KEY = 'packetcraft.v2';
 try { localStorage.removeItem('packetcraft.v1'); } catch { /* storage blocked */ }
-const defaultState = { v: PROGRESS_VERSION, xp: 0, done: {}, quiz: {}, games: {}, awarded: {}, cards: {}, streak: { days: 0, last: '' }, daily: { date: '', count: 0 } };
+const defaultState = { v: PROGRESS_VERSION, goal: 30, days: {}, xp: 0, done: {}, quiz: {}, games: {}, awarded: {}, cards: {}, streak: { days: 0, last: '' }, daily: { date: '', count: 0 } };
 let state = load();
 
 function load() {
@@ -53,10 +54,18 @@ export const store = {
   award(id, xp, label) {
     if (state.awarded[id]) return false;
     state.awarded[id] = true;
+    store.addXP(xp, label);
+    return true;
+  },
+  /** Repeatable XP (practice sessions); also counts toward today's goal. */
+  addXP(xp, label) {
+    const d = dayKey();
+    const before = state.days[d] || 0;
     state.xp += xp;
+    state.days[d] = before + xp;
     save();
     toast(`<span>${esc(label || 'Nice!')}</span> <b>+${xp} XP</b>`, 'xp');
-    return true;
+    if (before < state.goal && state.days[d] >= state.goal) setTimeout(() => toast(`🔥 <span>${tr('Daily goal reached! Streak', 'Tagesziel erreicht! Serie')}</span> <b>${dayStreak(state.days)}</b>`, 'xp'), 900);
   },
   markDone(moduleId) {
     if (!state.done[moduleId]) {
@@ -79,6 +88,19 @@ export const store = {
   save() { save(); },
 };
 
+/* ---------------- daily goal & streak ---------------- */
+/** Local calendar day as YYYY-MM-DD (so the day flips at the user's midnight, not UTC). */
+export const dayKey = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+/** Pure: consecutive days (ending today, or yesterday if today has no XP yet) with at least `minXP` XP. Like Duolingo, any learning keeps the streak; the daily goal is separate, so raising it never breaks a streak. */
+export function dayStreak(days, minXP = 1, now = Date.now()) {
+  const n0 = new Date(now);
+  const met = (k) => (days[dayKey(new Date(n0.getFullYear(), n0.getMonth(), n0.getDate() - k))] || 0) >= minXP; // calendar math, safe across DST
+  let k = met(0) ? 0 : 1, n = 0;
+  while (met(k)) { n++; k++; }
+  return n;
+}
+export const todayXP = () => state.days[dayKey()] || 0;
+
 export const LEVEL_XP = 100;
 export function levelInfo(xp = state.xp) {
   // Each level needs a bit more XP than the previous one.
@@ -92,7 +114,8 @@ export function renderXP() {
   const ring = document.getElementById('xp-ring-fg');
   if (!t || !ring) return;
   const { lvl, into, need } = levelInfo();
-  t.textContent = `Lv ${lvl} · ${state.xp} XP`;
+  const streak = dayStreak(state.days);
+  t.textContent = `${streak ? `🔥${streak} · ` : ''}${state.xp} XP`;
   ring.style.strokeDashoffset = String(94.25 * (1 - into / need));
   document.getElementById('xp-chip').title = `Level ${lvl} — ${into}/${need} XP to next level`;
 }

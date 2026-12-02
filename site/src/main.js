@@ -17,6 +17,7 @@ const routes = [
   [/^\/lab\/([\w-]+)$/, (m) => pages.lab(app, m[1]), 'lab'],
   [/^\/glossary\/?$/, () => pages.glossary(app), 'glossary'],
   [/^\/challenge\/?$/, () => pages.challenge(app), 'challenge'],
+  [/^\/practice\/?$/, () => pages.practice(app), 'practice'],
   [/^\/profile\/?$/, () => pages.profile(app), 'profile'],
   [/^\/review\/?$/, () => pages.review(app), 'review'],
   [/^\/certificate\/?$/, () => pages.certificate(app), 'profile'],
@@ -41,7 +42,7 @@ function route() {
   if (!matched) pages.notFound(app);
   window.scrollTo({ top: 0, behavior: 'instant' });
   app.focus({ preventScroll: true });
-  const titles = { profile: tr('Profile', 'Profil'), learn: tr('Learn', 'Lernen'), play: tr('Play 3D', '3D-Spiele'), lab: tr('Toolkit', 'Werkzeuge'), glossary: tr('Glossary', 'Glossar'), challenge: 'Challenge', review: tr('Flashcards', 'Karteikarten'), certificate: tr('Certificate', 'Zertifikat'), account: tr('Account', 'Konto') };
+  const titles = { profile: tr('Profile', 'Profil'), learn: tr('Learn', 'Lernen'), play: tr('Play 3D', '3D-Spiele'), lab: tr('Toolkit', 'Werkzeuge'), glossary: tr('Glossary', 'Glossar'), challenge: 'Challenge', review: tr('Flashcards', 'Karteikarten'), certificate: tr('Certificate', 'Zertifikat'), account: tr('Account', 'Konto'), practice: tr('Practice', 'Training') };
   const seg = path.split('/')[1];
   document.title = titles[seg] ? `${titles[seg]} · PacketCraft` : tr('PacketCraft — Learn Networking by Playing', 'PacketCraft — Netzwerke spielerisch lernen');
   pages.updateDueBadge();

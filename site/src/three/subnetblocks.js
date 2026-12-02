@@ -120,7 +120,7 @@ export function mountSubnetBlocks(shell) {
     const r = reqs[ri];
     const ff = firstFit(used, size);
     if (ff < 0) { // can only happen in generated levels if the player packed badly
-      P.innerHTML = `<p style="color:var(--danger)">${tr('No aligned space left for this block — earlier blocks left gaps. Packing tightly from the bottom avoids this.', 'Kein ausgerichteter Platz mehr für diesen Block – frühere Blöcke haben Lücken gelassen. Dicht von unten packen verhindert das.')}</p><button class="btn small" id="s-retry">${tr('Retry level', 'Level wiederholen')}</button>`;
+      P.innerHTML = `<p style="color:var(--danger)">${tr('No aligned space left for this block — earlier blocks left gaps. Packing tightly from .0 onward avoids this.', 'Kein ausgerichteter Platz mehr für diesen Block – frühere Blöcke haben Lücken gelassen. Dicht ab .0 packen verhindert das.')}</p><button class="btn small" id="s-retry">${tr('Retry level', 'Level wiederholen')}</button>`;
       $('#s-retry', P).onclick = startLevel;
       return;
     }
@@ -184,7 +184,7 @@ export function mountSubnetBlocks(shell) {
 
   overlay.innerHTML = `<div class="panel"><span class="tag violet">${tr('3D · subnetting puzzle', '3D · Subnetz-Puzzle')}</span><h2 style="margin-top:14px">${tr('Subnet Blocks', 'Subnetz-Blöcke')}</h2>
     <p>${tr('The board is one /24: 256 addresses, 16 per row. Teams ask for addresses — give each the right block and fit it in.', 'Das Brett ist ein /24: 256 Adressen, 16 pro Reihe. Teams fragen nach Adressen – gib jedem den passenden Block und setze ihn ein.')}</p>
-    <div class="how"><div>🧮 ${tr('Pick the <b>smallest prefix</b> whose usable hosts (2ⁿ − 2) cover the request.', 'Wähle das <b>kleinste Präfix</b>, dessen nutzbare Hosts (2ⁿ − 2) die Anfrage abdecken.')}</div><div>📐 ${tr('Blocks must be <b>aligned</b>: a /26 (64 addresses) can only start at .0, .64, .128 or .192.', 'Blöcke müssen <b>ausgerichtet</b> sein: Ein /26 (64 Adressen) kann nur bei .0, .64, .128 oder .192 beginnen.')}</div><div>🧱 ${tr('Pack tightly from the bottom for bonus points — gaps can block bigger requests later.', 'Pack dicht von unten für Bonuspunkte – Lücken können später größere Anfragen blockieren.')}</div></div>
+    <div class="how"><div>🧮 ${tr('Pick the <b>smallest prefix</b> whose usable hosts (2ⁿ − 2) cover the request.', 'Wähle das <b>kleinste Präfix</b>, dessen nutzbare Hosts (2ⁿ − 2) die Anfrage abdecken.')}</div><div>📐 ${tr('Blocks must be <b>aligned</b>: a /26 (64 addresses) can only start at .0, .64, .128 or .192.', 'Blöcke müssen <b>ausgerichtet</b> sein: Ein /26 (64 Adressen) kann nur bei .0, .64, .128 oder .192 beginnen.')}</div><div>🧱 ${tr('Pack tightly from .0 (the top row) onward for bonus points — gaps can block bigger requests later.', 'Pack dicht ab .0 (oberste Reihe) für Bonuspunkte – Lücken können später größere Anfragen blockieren.')}</div></div>
     <div class="btn-row"><button class="btn" id="s-start">Start ▶</button><a class="btn ghost" href="#/learn/subnetting">${tr('Learn first', 'Erst lernen')}</a></div>
     ${store.best('blocks') ? `<p style="margin:16px 0 0;font-size:.85rem">${tr('Your best', 'Dein Rekord')}: <b style="color:var(--mint)">${store.best('blocks')}</b></p>` : ''}</div>`;
   $('#s-start', overlay).onclick = () => { sfx.play('click'); startLevel(); };

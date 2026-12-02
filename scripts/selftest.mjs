@@ -80,3 +80,16 @@ import { GLOSSARY_DE } from '../site/src/data/glossary.de.js';
 for (const [t] of GLOSSARY_EN) assert.ok(GLOSSARY_DE[t], `glossary term without German: ${t}`);
 for (const k of Object.keys(GLOSSARY_DE)) assert.ok(GLOSSARY_EN.some(([t]) => t === k), `German glossary key without English term: ${k}`);
 console.log(`selftest: glossary ok (${GLOSSARY_EN.length} terms)`);
+
+import { dayStreak, dayKey } from '../site/src/core.js';
+{
+  const now = new Date(2026, 2, 30, 12).getTime(); // the day after the EU switch to summer time
+  const ago = (k) => dayKey(new Date(2026, 2, 30 - k, 12));
+  assert.equal(dayStreak({}, 30, now), 0);
+  assert.equal(dayStreak({ [ago(0)]: 30, [ago(1)]: 40, [ago(2)]: 30, [ago(4)]: 99 }, 30, now), 3); // gap on day 3 ends it
+  assert.equal(dayStreak({ [ago(1)]: 30, [ago(2)]: 30 }, 30, now), 2); // today not done yet: streak still alive
+  assert.equal(dayStreak({ [ago(0)]: 10, [ago(1)]: 30 }, 30, now), 1); // today below the threshold doesn't count yet
+  assert.equal(dayStreak({ [ago(0)]: 2, [ago(1)]: 45 }, undefined, now), 2); // default: any XP keeps the streak
+  assert.equal(dayStreak({ [ago(2)]: 30 }, 30, now), 0); // missed yesterday: streak lost
+  console.log('selftest: daily streak ok');
+}

@@ -86,7 +86,7 @@ kbd { background: var(--surface-3); border: 1px solid var(--line-strong); border
 .brand:hover { text-decoration: none; }
 .brand b { color: var(--mint); font-weight: 800; }
 .nav { display: flex; gap: 4px; margin-left: 12px; }
-.nav a { color: var(--text-dim); padding: 8px 14px; border-radius: 999px; font-weight: 500; font-size: 0.95rem; transition: background .2s, color .2s; }
+.nav a { white-space: nowrap; color: var(--text-dim); padding: 8px 14px; border-radius: 999px; font-weight: 500; font-size: 0.95rem; transition: background .2s, color .2s; }
 .nav a:hover { color: var(--text); background: var(--surface-2); text-decoration: none; }
 .nav a.active { color: var(--bg); background: var(--mint); }
 .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
@@ -590,3 +590,43 @@ body:has(.game-shell) #toast-root { top: calc(var(--topbar-h) + 84px); bottom: a
 .profile-id { flex: 1 1 260px; min-width: 0; }
 .profile-cta { flex: 1 1 100%; }
 @media (max-width: 600px) { .ava.big { width: 64px; height: 64px; font-size: 1.8rem; } .profile-head { gap: 18px; padding: 20px; } .profile-id { flex-basis: 180px; } }
+
+/* ---------- today / daily goal ---------- */
+.today { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; padding: 24px 28px; border-color: rgba(255,209,102,.25); background: radial-gradient(500px 200px at 0% 0%, rgba(255,209,102,.08), transparent 70%), var(--surface); }
+.today-ring { position: relative; width: 88px; height: 88px; flex: none; }
+.today-ring svg { transform: rotate(-90deg); display: block; }
+.today-ring .ring-fg { stroke-linecap: round; transition: stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1); }
+.today-ring b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 800 1.3rem var(--font-display); color: var(--text); }
+.today-ring b small { font-size: .7rem; color: var(--muted); margin-left: 1px; }
+.today-text { flex: 1 1 240px; min-width: 0; }
+.today-text h3 { margin: 0 0 4px; }
+.today-text p { margin: 0; color: var(--text-dim); }
+.today-text .eyebrow { margin-bottom: 4px; color: var(--yellow); }
+.today-actions { display: flex; gap: 10px; flex-wrap: wrap; flex: 1 1 100%; }
+
+/* ---------- practice ---------- */
+.practice-top { display: flex; align-items: center; gap: 14px; }
+.practice-top .icon-btn { text-decoration: none; flex: none; }
+.practice-top .progress-bar > div { transition: width .5s cubic-bezier(.2,.8,.2,1); }
+#pr-hearts { font-size: 1.1rem; letter-spacing: 2px; white-space: nowrap; }
+.quiz-opt kbd { margin-right: 8px; opacity: .6; }
+.practice-feedback { margin-top: 18px; padding: 16px 18px; border-radius: 14px; animation: pageIn .3s; }
+.practice-feedback.ok { background: rgba(92,242,194,.08); border: 1px solid rgba(92,242,194,.35); }
+.practice-feedback.ok > b { color: var(--mint); }
+.practice-feedback.bad { background: rgba(255,84,112,.07); border: 1px solid rgba(255,84,112,.35); }
+.practice-feedback.bad > b { color: var(--danger); }
+.practice-feedback > b { font: 800 1.2rem var(--font-display); display: block; margin-bottom: 4px; }
+.practice-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 18px 0; }
+.practice-stats .card { padding: 14px; }
+.practice-stats small { display: block; color: var(--muted); }
+.practice-stats b { font: 800 1.8rem var(--font-display); }
+
+/* ---------- weekly XP ---------- */
+.week { margin: 20px 0; }
+.week-bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; height: 130px; margin-top: 14px; }
+.wb { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; min-width: 0; }
+.wb span { width: 100%; max-width: 44px; border-radius: 8px 8px 3px 3px; background: var(--surface-3); }
+.wb.met span { background: linear-gradient(180deg, var(--yellow), var(--orange)); box-shadow: 0 0 14px rgba(255,209,102,.35); }
+.wb b { font: 600 .7rem var(--font-mono); color: var(--text-dim); min-height: 1em; }
+.wb small { font: .7rem var(--font-mono); color: var(--muted); }
+@media (hover: none) { .quiz-opt kbd { display: none; } }

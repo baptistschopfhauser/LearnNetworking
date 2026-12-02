@@ -42,13 +42,15 @@ const SCENARIOS = [
     app: tr('HTTP/3 GET / inside QUIC (encrypted)', 'HTTP/3 GET / in QUIC (verschlüsselt)'), tr: 'UDP 55000 → 443 (QUIC)', net: 'IPv6 2001:db8::5 → 2606:2800::1, next‑hdr 17', link: tr('Ethernet → router MAC, type 0x86DD', 'Ethernet → Router-MAC, Typ 0x86DD'),
     port: 443, program: P.h3, proto: 'Next Header 17 → UDP', ethertype: ETH6 },
 ];
-const PROGRAMS = Object.values(P);
 const isNone = (sc, key) => (sc.none || []).includes(key);
 
 function encapQuestion(sc, layer) {
   const right = sc[layer.key];
   const pool = [];
-  SCENARIOS.forEach((o) => { if (o[layer.key] !== right) pool.push(o[layer.key]); });
+  const v6 = sc.ethertype === ETH6;
+  // Wi-Fi vs Ethernet can't be told from the scenario, so at the link layer only frames with the wrong IP version are distractors
+  const clearlyWrong = (o) => layer.key !== 'link' || (o.ethertype === ETH6) !== v6 && /0x/.test(o.link);
+  SCENARIOS.forEach((o) => { if (o[layer.key] !== right && clearlyWrong(o)) pool.push(o[layer.key]); });
   LAYERS.forEach((l) => { if (l.key !== layer.key) pool.push(sc[l.key]); });
   const wrong = shuffle([...new Set(pool)].filter((x) => x !== right)).slice(0, 3);
   return { q: tr(`${layer.full} — which header gets added?`, `${layer.full} – welcher Header kommt dazu?`), opts: shuffle([right, ...wrong]), right, hint: layer.hint };
@@ -66,7 +68,7 @@ function decapQuestion(sc, layer) {
   }
   if (layer.key === 'tr') {
     const right = sc.program;
-    return { q: sc.port ? tr(`Transport layer: destination port ${sc.port}. Which program receives it?`, `Transportschicht: Zielport ${sc.port}. Welches Programm bekommt es?`) : tr('No transport header here. Who handles an ICMP Echo Request?', 'Hier gibt es keinen Transport-Header. Wer bearbeitet ein ICMP Echo Request?'), opts: shuffle([right, ...shuffle(PROGRAMS.filter((p) => p !== right)).slice(0, 3)]), right, hint: tr('Well-known ports: 22 SSH, 53 DNS, 443 HTTPS/QUIC, 587 mail submission, 3478 STUN/WebRTC, 51820 WireGuard.', 'Bekannte Ports: 22 SSH, 53 DNS, 443 HTTPS/QUIC, 587 Mail-Einlieferung, 3478 STUN/WebRTC, 51820 WireGuard.'), card: 'g:Port' };
+    return { q: sc.port ? tr(`Transport layer: destination port ${sc.port}. Which program receives it?`, `Transportschicht: Zielport ${sc.port}. Welches Programm bekommt es?`) : tr('No transport header here. Who handles an ICMP Echo Request?', 'Hier gibt es keinen Transport-Header. Wer bearbeitet ein ICMP Echo Request?'), opts: shuffle([right, ...shuffle([...new Set(SCENARIOS.filter((s) => s.port !== sc.port).map((s) => s.program))]).slice(0, 3)]), right, hint: tr('Well-known ports: 22 SSH, 53 DNS, 443 HTTPS/QUIC, 587 mail submission, 3478 STUN/WebRTC, 51820 WireGuard.', 'Bekannte Ports: 22 SSH, 53 DNS, 443 HTTPS/QUIC, 587 Mail-Einlieferung, 3478 STUN/WebRTC, 51820 WireGuard.'), card: 'g:Port' };
   }
   return { q: tr('Application layer: what does the program finally read?', 'Anwendungsschicht: Was liest das Programm am Ende?'), opts: shuffle([sc.payload, ...shuffle(SCENARIOS.filter((s) => s !== sc).map((s) => s.payload)).slice(0, 3)]), right: sc.payload, hint: tr('After every header is stripped, only the original payload is left.', 'Wenn alle Header entfernt sind, bleibt nur die ursprüngliche Nutzlast übrig.') };
 }

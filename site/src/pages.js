@@ -1,4 +1,4 @@
-import { webglOK, h, $, $$, store, levelInfo, esc, shuffle, pick, rand, intToIp, subnetInfo, loop, onCleanup, toast } from './core.js';
+import { webglOK, h, $, $$, store, levelInfo, esc, shuffle, pick, rand, intToIp, subnetInfo, loop, onCleanup, toast, dayStreak, todayXP, dayKey } from './core.js';
 import { MODULES, LEVELS, moduleById } from './data/modules.js';
 import { GLOSSARY } from './data/glossary.js';
 import { GLOSSARY_EN } from './data/glossary.en.js';
@@ -92,6 +92,7 @@ export async function home(app) {
     </div>
     <div class="hero-hint">⟲ ${tr('drag the globe', 'Globus drehen')}</div>
   </section>
+  <div class="wrap" style="margin-top:-40px;position:relative;z-index:2">${todayHTML()}</div>
   <div class="marquee" aria-hidden="true"><div class="marquee-track">${Array(2).fill(['TCP handshake', 'Longest prefix match', 'ARP', 'Subnetting', 'DNS recursion', 'TLS 1.3', 'Dijkstra', 'NAT', 'Congestion control', 'BGP', 'QUIC', 'VLANs', 'IPv6'].map((x) => `<span>${x}</span>`).join('')).join('')}</div></div>
 
   <section class="section"><div class="wrap">
@@ -431,6 +432,108 @@ export function challenge(app) {
   });
 }
 
+/* ======================================================================
+   TODAY (daily goal + streak) and PRACTICE (short sessions with hearts)
+   ====================================================================== */
+export const GOALS = [10, 30, 50, 100];
+/** Daily goal ring, streak and the things worth doing today. */
+export function todayHTML() {
+  const st = store.get(), xp = todayXP(), done = xp >= st.goal, streak = dayStreak(st.days);
+  const next = MODULES.find((m) => !store.isDone(m.id));
+  const due = srs.dueIds().length;
+  const C = 2 * Math.PI * 34;
+  return `<div class="card today">
+    <div class="today-ring" title="${xp}/${st.goal} XP"><svg viewBox="0 0 80 80" width="88" height="88"><circle cx="40" cy="40" r="34" class="ring-bg" stroke-width="7"/><circle cx="40" cy="40" r="34" class="ring-fg" stroke-width="7" style="stroke-dasharray:${C};stroke-dashoffset:${C * (1 - Math.min(1, xp / st.goal))};${done ? 'stroke:var(--yellow)' : ''}"/></svg><b>${done ? '✓' : `${xp}<small>/${st.goal}</small>`}</b></div>
+    <div class="today-text">
+      <div class="eyebrow">${tr('Today', 'Heute')}</div>
+      <h3>${done ? tr('Daily goal reached!', 'Tagesziel erreicht!') : tr(`${st.goal - xp} XP to your daily goal`, `Noch ${st.goal - xp} XP bis zum Tagesziel`)}</h3>
+      <p>${streak ? `🔥 <b>${streak}</b> ${tr('day streak', streak === 1 ? 'Tag in Folge' : 'Tage in Folge')}${xp ? '' : tr(' — learn something today to keep it', ' – lerne heute etwas, um sie zu halten')}` : tr('Learn something today to start a streak 🔥', 'Lerne heute etwas, um eine Serie zu starten 🔥')}</p>
+    </div>
+    <div class="today-actions">
+      <a class="btn" href="#/practice">⚡ ${tr('Quick practice', 'Schnelltraining')}</a>
+      ${next ? `<a class="btn ghost" href="#/learn/${next.id}">${next.icon} ${tr('Next lesson', 'Nächste Lektion')}</a>` : ''}
+      ${due ? `<a class="btn ghost" href="#/review">🗂 ${due} ${tr('cards due', 'Karten fällig')}</a>` : ''}
+    </div>
+  </div>`;
+}
+
+const HEARTS = 3, SESSION = 10;
+export function practice(app) {
+  const st = store.get();
+  const done = MODULES.filter((m) => store.isDone(m.id));
+  const mods = done.length ? done : MODULES.slice(0, 1);
+  const all = mods.flatMap((m) => m.quiz.map((q, qi) => ({ q: q.q, a: q.a, right: q.a[q.c], why: q.why, mod: m, card: `q:${m.id}:${qi}` })));
+  // weak spots first: questions whose flashcard sits in a low Leitner box
+  const weak = shuffle(all.filter((q) => (st.cards[q.card]?.box || 9) <= 2)).slice(0, 4);
+  const rest = shuffle(all.filter((q) => !weak.includes(q)));
+  const queue = [...weak, ...rest, ...generatedQuestions()].slice(0, SESSION).map((q) => ({ ...q, a: shuffle(q.a) }));
+  const total = queue.length;
+  let hearts = HEARTS, solved = 0, correct = 0, combo = 0, bestCombo = 0, cur = null, state = 'q';
+  const retried = new Set();
+
+  app.innerHTML = `<div class="wrap page-enter" style="padding-top:28px;padding-bottom:80px;max-width:760px">
+    <div class="practice-top"><a href="#/" class="icon-btn" aria-label="${tr('Quit practice', 'Training beenden')}">✕</a><div class="progress-bar" style="flex:1;height:12px"><div id="pr-bar" style="width:0%"></div></div><span id="pr-hearts" aria-label="${tr('Lives', 'Leben')}"></span></div>
+    <div id="pr" style="margin-top:28px"></div>
+  </div>`;
+  const box = $('#pr', app);
+  const hud = () => {
+    $('#pr-bar', app).style.width = `${(solved / total) * 100}%`;
+    $('#pr-hearts', app).innerHTML = '❤️'.repeat(hearts) + '<span style="opacity:.3">🖤</span>'.repeat(HEARTS - hearts);
+  };
+  function show() {
+    cur = queue.shift(); state = 'q'; hud();
+    box.innerHTML = `<small class="mono" style="color:var(--muted)">${retried.has(cur) ? `🔁 ${tr('Try this one again', 'Diese noch mal')}` : cur.mod ? `${cur.mod.icon} ${esc(cur.mod.title)}` : `🎲 ${tr('generated', 'generiert')}`}${combo >= 3 ? ` · <span style="color:var(--yellow)">🔥 ${combo} ${tr('in a row', 'in Folge')}</span>` : ''}</small>
+      <div class="challenge-q" style="margin-top:10px">${esc(cur.q)}</div>
+      <div class="quiz-opts">${cur.a.map((a, i) => `<button class="quiz-opt" data-a="${esc(a)}"><kbd>${i + 1}</kbd> ${esc(a)}</button>`).join('')}</div>
+      <div id="pr-x"></div>`;
+    $$('.quiz-opt', box).forEach((b) => (b.onclick = () => answer(b.dataset.a)));
+  }
+  function answer(a) {
+    if (state !== 'q') return;
+    state = 'a';
+    const ok = a === String(cur.right);
+    $$('.quiz-opt', box).forEach((b) => { b.disabled = true; if (b.dataset.a === String(cur.right)) b.classList.add('right'); else if (b.dataset.a === a) b.classList.add('wrong'); });
+    if (ok) { solved++; correct++; combo++; bestCombo = Math.max(bestCombo, combo); sfx.play('ok'); }
+    else {
+      hearts--; combo = 0; sfx.play('bad');
+      if (cur.card) srs.flag(cur.card);
+      if (!retried.has(cur)) { retried.add(cur); queue.push(cur); } else solved++; // a mistake comes back once, at the end
+    }
+    hud();
+    const last = hearts <= 0 || !queue.length;
+    $('#pr-x', box).innerHTML = `<div class="practice-feedback ${ok ? 'ok' : 'bad'}"><b>${ok ? pick([tr('Correct!', 'Richtig!'), tr('Nice routing!', 'Sauber geroutet!'), tr('Packet delivered!', 'Paket zugestellt!'), 'ACK ✓']) : tr('Not quite.', 'Nicht ganz.')}</b>
+      ${ok ? '' : `<div>${tr('Answer', 'Lösung')}: <b>${esc(cur.right)}</b></div>`}<div class="quiz-explain" style="margin-top:8px">${esc(cur.why)}</div>
+      <button class="btn" id="pr-next" style="margin-top:14px">${last ? tr('Finish', 'Abschließen') : tr('Continue', 'Weiter')}</button></div>`;
+    $('#pr-next', box).onclick = () => (last ? finish() : show());
+    $('#pr-next', box).focus({ preventScroll: true });
+    $('#pr-x', box).scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  function finish() {
+    state = 'done';
+    const survived = hearts > 0, perfect = survived && correct === total && !retried.size;
+    const xp = correct * 2 + (survived ? 10 : 0) + (perfect ? 5 : 0);
+    hud();
+    if (survived) $('#pr-bar', app).style.width = '100%';
+    if (xp) store.addXP(xp, tr('Practice', 'Training'));
+    if (perfect) store.award('practice-perfect', 20, tr('Flawless practice', 'Fehlerfreies Training'));
+    sfx.play(survived ? 'win' : 'bad');
+    box.innerHTML = `<div style="text-align:center">
+      <div style="font-size:3.4rem">${perfect ? '🏆' : survived ? '📦' : '💥'}</div>
+      <h2>${perfect ? tr('Flawless!', 'Fehlerfrei!') : survived ? tr('Session complete', 'Training geschafft') : tr('Out of lives — packet lost', 'Keine Leben mehr – Paket verloren')}</h2>
+      <div class="practice-stats"><div class="card"><small class="mono">XP</small><b style="color:var(--violet)">+${xp}</b></div><div class="card"><small class="mono">${tr('CORRECT', 'RICHTIG')}</small><b style="color:var(--mint)">${correct}/${total}</b></div><div class="card"><small class="mono">${tr('BEST RUN', 'BESTE SERIE')}</small><b style="color:var(--yellow)">${bestCombo}</b></div></div>
+      ${retried.size ? `<p style="color:var(--muted)">${tr('Your mistakes were added to your flashcards.', 'Deine Fehler wurden zu deinen Karteikarten hinzugefügt.')}</p>` : ''}
+      <div class="btn-row" style="justify-content:center;margin-bottom:28px"><button class="btn" id="pr-again">${tr('Practice again', 'Noch eine Runde')}</button><a class="btn ghost" href="#/">${tr('Done', 'Fertig')}</a></div>
+    </div>${todayHTML()}`;
+    $('#pr-again', box).onclick = () => practice(app);
+  }
+  const onKey = (e) => {
+    if (state === 'q' && e.key >= '1' && e.key <= '4') { const b = $$('.quiz-opt', box)[+e.key - 1]; if (b) answer(b.dataset.a); }
+  };
+  window.addEventListener('keydown', onKey);
+  onCleanup(() => window.removeEventListener('keydown', onKey));
+  show();
+}
+
 export function notFound(app) {
   app.innerHTML = `<div class="wrap" style="padding:120px 0;text-align:center"><div style="font:800 6rem var(--font-display);color:var(--orange)">404</div><h2>${tr('Destination host unreachable', 'Zielhost nicht erreichbar')}</h2><p>${tr('ICMP type 3 — this route doesn’t exist.', 'ICMP Typ 3 – diese Route gibt es nicht.')}</p><a class="btn" href="#/">${tr('Back to the default route', 'Zurück zur Default-Route')}</a></div>`;
 }
@@ -466,6 +569,14 @@ export const BADGES = [
   { icon: '🌐', name: tr('Status collector', 'Statuscode-Sammler'), desc: tr('Find all 9 HTTP status codes', 'Alle 9 HTTP-Statuscodes finden'), test: () => has('http-9') },
 ];
 
+/** Last 7 days of XP as bars; days that met the goal glow. */
+function weekBars(st) {
+  const now = new Date();
+  const days = Array.from({ length: 7 }, (_, i) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + i));
+  const max = Math.max(st.goal, ...days.map((d) => st.days[dayKey(d)] || 0));
+  return days.map((d) => { const xp = st.days[dayKey(d)] || 0; return `<div class="wb ${xp >= st.goal ? 'met' : ''}" title="${xp} XP"><b>${xp || ''}</b><span style="height:${Math.max(3, (xp / max) * 100)}%"></span><small>${d.toLocaleDateString(lang, { weekday: 'short' }).slice(0, 2)}</small></div>`; }).join('');
+}
+
 export function profile(app) {
   const st = store.get();
   const { lvl, into, need } = levelInfo();
@@ -495,8 +606,9 @@ export function profile(app) {
       ${stat(tr('TOTAL XP', 'XP GESAMT'), st.xp, 'var(--violet)', `<small class="mono" style="color:var(--muted)">${Object.keys(st.awarded).length} ${tr('achievements', 'Erfolge')}</small>`)}
       ${stat(tr('LESSONS', 'LEKTIONEN'), `${done}/${MODULES.length}`, 'var(--orange)', `<div class="progress-bar"><div style="width:${(done / MODULES.length) * 100}%;background:linear-gradient(90deg,var(--orange),var(--pink))"></div></div>`)}
       ${stat(tr('BADGES', 'ABZEICHEN'), `${earned.length}/${BADGES.length}`, 'var(--mint)')}
-      ${stat(tr('STREAK', 'SERIE'), `${st.streak.days} 🔥`, 'var(--yellow)', `<small class="mono" style="color:var(--muted)">${srs.learnedCount()} ${tr('cards learned', 'Karten gelernt')}</small>`)}
+      ${stat(tr('DAY STREAK', 'TAGE-SERIE'), `${dayStreak(st.days)} 🔥`, 'var(--yellow)', `<small class="mono" style="color:var(--muted)">${srs.learnedCount()} ${tr('cards learned', 'Karten gelernt')}</small>`)}
     </div>
+    <div class="card week"><div><small class="mono" style="color:var(--muted)">${tr('THIS WEEK', 'DIESE WOCHE')}</small> <small class="mono" style="color:var(--yellow);margin-left:8px">🔥 ${dayStreak(st.days)} ${tr('day streak', 'Tage Serie')} · ${tr('goal', 'Ziel')} ${st.goal} XP</small></div><div class="week-bars">${weekBars(st)}</div></div>
     ${allDone ? `<div class="callout"><span class="ci">🎓</span><div><p><b>${tr('You finished every lesson!', 'Du hast alle Lektionen abgeschlossen!')}</b> <a href="#/certificate">${tr('Get your certificate →', 'Hol dir dein Zertifikat →')}</a></p></div></div>` : `<p style="color:var(--muted)">🎓 ${tr(`Finish all ${MODULES.length} lessons to unlock your certificate.`, `Schließe alle ${MODULES.length} Lektionen ab, um dein Zertifikat freizuschalten.`)}</p>`}
     <h2>${tr('Badges', 'Abzeichen')}</h2>
     <div class="badge-grid">${[...earned, ...BADGES.filter((b) => !earned.includes(b))].map((b) => { const ok = earned.includes(b); return `<div class="badge ${ok ? 'on' : ''}"><div class="badge-ico">${ok ? b.icon : '🔒'}</div><b>${b.name}</b><small>${b.desc}</small></div>`; }).join('')}</div>
@@ -506,6 +618,7 @@ export function profile(app) {
     <div class="tbl-wrap"><table class="tbl">${MODULES.map((m) => `<tr><td>${m.icon} <a href="#/learn/${m.id}">${esc(m.title)}</a></td><td>${LEVELS.find((l) => l.id === m.level).name}</td><td>${store.isDone(m.id) ? `<span style="color:var(--mint)">✓ ${new Date(st.done[m.id]).toLocaleDateString(lang)}</span>` : `<span style="color:var(--muted)">${tr('not yet', 'noch nicht')}</span>`}</td></tr>`).join('')}</table></div>
     <h2 style="margin-top:48px">${tr('Settings', 'Einstellungen')}</h2>
     <div class="card" style="display:flex;flex-direction:column;gap:16px;max-width:560px">
+      <div class="field"><label>${tr('Daily goal', 'Tagesziel')}</label><div class="seg" id="pf-goal">${GOALS.map((g) => `<button data-g="${g}" class="${st.goal === g ? 'on' : ''}">${g} XP</button>`).join('')}</div></div>
       <div class="field"><label for="pf-name">${tr('Display name (also on your certificate)', 'Anzeigename (auch auf dem Zertifikat)')}</label><input class="input" id="pf-name" maxlength="60" value="${esc(st.name || '')}" placeholder="${esc(acct.displayName())}"></div>
       <div class="btn-row">
         ${user ? `<button class="btn ghost" id="pf-out">${tr('Log out', 'Abmelden')}</button>` : ''}
@@ -517,6 +630,7 @@ export function profile(app) {
   const name = $('#pf-name', app);
   name.addEventListener('change', () => { st.name = name.value.trim().slice(0, 60); store.save(); toast(tr('Name saved', 'Name gespeichert')); profile(app); });
   $('#pf-out', app)?.addEventListener('click', () => acct.logout());
+  $$('#pf-goal button', app).forEach((b) => (b.onclick = () => { st.goal = +b.dataset.g; store.save(); profile(app); }));
   $('#pf-reset', app).addEventListener('click', () => { if (confirm(tr('Reset all XP and progress? This cannot be undone.', 'Alle XP und Fortschritte zurücksetzen? Das kann nicht rückgängig gemacht werden.'))) { store.reset(); toast(tr('Progress reset', 'Fortschritt zurückgesetzt')); profile(app); } });
 }
 
@@ -616,8 +730,8 @@ export function review(app) {
     if (cur.fresh) srs.markFresh();
     srs.answer(cur.id, ok);
     if (!ok) queue.push({ id: cur.id }); // mistakes come back in this session
-    if (ok) store.award(`fc-${srs.today()}-${st.daily.count}`, 2, tr('Card reviewed', 'Karte wiederholt'));
-    if (st.daily.count === srs.DAILY_GOAL) store.award(`fc-goal-${srs.today()}`, 20, tr('Daily goal reached!', 'Tagesziel erreicht!'));
+    if (ok) store.addXP(2, tr('Card reviewed', 'Karte wiederholt'));
+    if (st.daily.count === srs.DAILY_GOAL) store.award(`fc-goal-${srs.today()}`, 20, tr('Flashcard goal reached!', 'Karteikarten-Ziel erreicht!'));
     next();
   }
   const onKey = (e) => {
