@@ -16,9 +16,11 @@ export const memberSince = () => (user ? new Date(user.created_at) : null);
 /** Round avatar: Google photo, else the first letter of the name. */
 export function avatar(cls = '') {
   const url = meta().avatar_url || meta().picture;
+  cls += store.get().frame ? ` f-${store.get().frame}` : '';
   if (url) return `<span class="ava ${cls}"><img src="${esc(url)}" alt="" referrerpolicy="no-referrer"></span>`;
   return `<span class="ava ${cls}">${user ? esc(displayName()[0].toUpperCase()) : '👤'}</span>`;
 }
+export const refreshAvatar = () => setUser(user);
 export async function logout() { await push(); await sb.auth.signOut(); }
 /** Deletes the auth user (progress row goes with it via on delete cascade). Returns an error message or null. */
 export async function deleteAccount() {
@@ -36,6 +38,10 @@ function setUser(u) {
   document.getElementById('xp-ava').innerHTML = u ? avatar() : '';
 }
 
+// Badge count etc. come from pages.js (which imports this file), so it hands them over here.
+let extraStats = () => ({});
+export const setStats = (fn) => { extraStats = fn; };
+
 /** Leaderboard row. Without a chosen name others see "Player 1a2b", never a part of the e-mail address. */
 function profileRow() {
   const st = store.get(), url = meta().avatar_url || meta().picture || '';
@@ -46,6 +52,11 @@ function profileRow() {
     public: !!st.public,
     week_xp: Math.min(20000, weekXP(st.days)),
     week_start: weekStart(),
+    total_xp: Math.min(10000000, st.xp),
+    streak: store.streak(),
+    lessons: Object.keys(st.done).length,
+    frame: st.frame || '',
+    ...extraStats(),
     updated_at: new Date().toISOString(),
   };
 }
@@ -72,6 +83,57 @@ export async function board(league) {
   const { data, error } = await q;
   return { rows: data || [], error };
 }
+const PUBLIC_COLS = 'user_id,display_name,avatar_url,week_xp,week_start,league,total_xp,streak,badges,lessons,frame';
+/** A public profile (or your own), or null. */
+export async function profileOf(id) {
+  await connect();
+  const { data } = await sb.from('profiles').select(PUBLIC_COLS).eq('user_id', id).maybeSingle();
+  return data;
+}
+/** Ids of the people you follow. */
+export async function following() {
+  if (!user) return [];
+  const { data } = await sb.from('follows').select('followee').eq('follower', user.id);
+  return (data || []).map((r) => r.followee);
+}
+export async function follow(id, on) {
+  const { error } = on ? await sb.from('follows').insert({ follower: user.id, followee: id }) : await sb.from('follows').delete().eq('follower', user.id).eq('followee', id);
+  return error?.message || null;
+}
+/** You and the public people you follow; week_xp from an older week counts as 0. */
+export async function friendsBoard() {
+  const ids = [user.id, ...(await following())];
+  const { data, error } = await sb.from('profiles').select(PUBLIC_COLS).in('user_id', ids);
+  const ws = weekStart();
+  return { rows: (data || []).map((r) => ({ ...r, week_xp: r.week_start === ws ? r.week_xp : 0 })).sort((a, b) => b.week_xp - a.week_xp), error };
+}
+/** Public names/avatars for a list of ids (private players are missing). */
+export async function names(ids) {
+  if (!ids.length) return {};
+  const { data } = await sb.from('profiles').select('user_id,display_name,avatar_url,frame').in('user_id', ids);
+  return Object.fromEntries((data || []).map((r) => [r.user_id, r]));
+}
+export async function myDuels() {
+  if (!user) return [];
+  const { data } = await sb.from('duels').select('*').order('created_at', { ascending: false }).limit(10);
+  return data || [];
+}
+export async function getDuel(id) {
+  await connect();
+  if (!user) return null;
+  const { data } = await sb.from('duels').select('*').eq('id', id).maybeSingle();
+  return data;
+}
+/** Returns the new duel or an error message string. */
+export async function createDuel(opponent) {
+  const { data, error } = await sb.rpc('create_duel', { p_opponent: opponent });
+  return error ? error.message : data;
+}
+export async function submitDuel(id, score) {
+  const { error } = await sb.rpc('submit_duel_score', { p_duel: id, p_score: score });
+  return error?.message || null;
+}
+
 /** The signed-in user's league and last week's result, or null. */
 export async function myLeague() {
   if (!user) return null;
@@ -84,6 +146,7 @@ async function pull() {
   if (error) { syncState = 'error'; toast(tr('Could not load your progress', 'Fortschritt konnte nicht geladen werden')); return; }
   if (data?.data?.v === PROGRESS_VERSION) {
     applying = true; store.replace(data.data); applying = false;
+    store.useFreezes();
     toast(tr('Progress loaded', 'Fortschritt geladen'), 'xp');
   } else {
     await push(); // first login (or a row from before the last reset): keep what was done as guest

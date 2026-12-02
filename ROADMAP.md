@@ -43,7 +43,7 @@ Bestehende Bausteine, die wiederverwendet werden:
 - Ligen (Bronze → Diamant): Wochenwechsel per Supabase Scheduled Function (pg_cron) – Top 20 % steigen auf, untere 20 % ab.
 - Prüfen: RLS mit zwei Test-Nutzern (fremde private Profile unsichtbar), UI mit gemocktem Supabase.
 
-## Phase 5 – Freunde, Duelle & Belohnungen
+## Phase 5 – Freunde, Duelle & Belohnungen ✅
 - Freunde: Tabelle `follows`, Profil-Seite `#/u/<name>` (öffentliche Stats, Serie, Abzeichen), „Folgen“.
 - Duell: asynchron – gleiche 7 Fragen für beide (Seed in Tabelle `duels`), Ergebnisvergleich, XP für Sieger.
 - Belohnungen: Serien-Schutz (mit XP kaufbar, schützt 1 verpassten Tag – `dayStreak` berücksichtigt `st.freezes`), XP-Boost-Wochenende, freischaltbare Avatar-Rahmen für Ligen/Abzeichen.
