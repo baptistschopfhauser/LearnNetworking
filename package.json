@@ -1,0 +1,20 @@
+{
+  "name": "learnnetworking",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "PacketCraft — an interactive, playable way to learn computer networking from basics to deep dives.",
+  "scripts": {
+    "dev": "vite site",
+    "build": "node scripts/clean-assets.mjs && vite build site",
+    "preview": "vite preview site --outDir .."
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "vite": "^5.4.11"
+  }
+}
