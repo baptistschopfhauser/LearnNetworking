@@ -25,7 +25,6 @@ function setUser(u) {
   user = u;
   const loggedOut = enabled && !u;
   document.getElementById('acct-btn').hidden = !loggedOut;
-  document.querySelector('.nav-acct').hidden = !loggedOut;
   document.getElementById('xp-ava').innerHTML = u ? avatar() : '';
 }
 

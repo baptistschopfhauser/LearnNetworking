@@ -30,7 +30,7 @@ export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', 
 export const PROGRESS_VERSION = 2;
 const KEY = 'packetcraft.v2';
 try { localStorage.removeItem('packetcraft.v1'); } catch { /* storage blocked */ }
-const defaultState = { v: PROGRESS_VERSION, goal: 30, days: {}, xp: 0, done: {}, quiz: {}, games: {}, awarded: {}, cards: {}, streak: { days: 0, last: '' }, daily: { date: '', count: 0 } };
+const defaultState = { v: PROGRESS_VERSION, goal: 30, days: {}, xp: 0, done: {}, quiz: {}, games: {}, awarded: {}, cards: {}, daily: { date: '', fresh: 0 } };
 let state = load();
 
 function load() {
@@ -57,14 +57,14 @@ export const store = {
     store.addXP(xp, label);
     return true;
   },
-  /** Repeatable XP (practice sessions); also counts toward today's goal. */
-  addXP(xp, label) {
+  /** Repeatable XP (practice, flashcards); counts toward today's goal. `quiet` skips the toast for rapid-fire sources. */
+  addXP(xp, label, quiet = false) {
     const d = dayKey();
     const before = state.days[d] || 0;
     state.xp += xp;
     state.days[d] = before + xp;
     save();
-    toast(`<span>${esc(label || 'Nice!')}</span> <b>+${xp} XP</b>`, 'xp');
+    if (!quiet) toast(`<span>${esc(label || 'Nice!')}</span> <b>+${xp} XP</b>`, 'xp');
     if (before < state.goal && state.days[d] >= state.goal) setTimeout(() => toast(`🔥 <span>${tr('Daily goal reached! Streak', 'Tagesziel erreicht! Serie')}</span> <b>${dayStreak(state.days)}</b>`, 'xp'), 900);
   },
   markDone(moduleId) {

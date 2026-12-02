@@ -8,18 +8,21 @@ import * as account from './account.js';
 const app = $('#app');
 
 const routes = [
-  [/^\/?$/, () => pages.home(app), ''],
+  [/^\/?$/, () => pages.home(app), 'learn'],
+  [/^\/welcome\/?$/, () => pages.home(app, true), ''],
   [/^\/learn\/?$/, () => pages.learn(app), 'learn'],
   [/^\/learn\/([\w-]+)$/, (m) => pages.module(app, m[1]), 'learn'],
   [/^\/play\/?$/, () => pages.play(app), 'play'],
   [/^\/play\/([\w-]+)$/, (m) => pages.game(app, m[1]), 'play'],
   [/^\/lab\/?$/, () => pages.lab(app), 'lab'],
   [/^\/lab\/([\w-]+)$/, (m) => pages.lab(app, m[1]), 'lab'],
-  [/^\/glossary\/?$/, () => pages.glossary(app), 'glossary'],
-  [/^\/challenge\/?$/, () => pages.challenge(app), 'challenge'],
-  [/^\/practice\/?$/, () => pages.practice(app), 'practice'],
+  [/^\/glossary\/?$/, () => pages.glossary(app), 'lab'],
+  [/^\/challenge\/?$/, () => pages.challenge(app), 'train'],
+  [/^\/train\/?$/, () => pages.train(app), 'train'],
+  [/^\/practice\/?$/, () => pages.practice(app), 'train'],
+  [/^\/practice\/([\w-]+)$/, (m) => pages.practice(app, m[1]), 'train'],
   [/^\/profile\/?$/, () => pages.profile(app), 'profile'],
-  [/^\/review\/?$/, () => pages.review(app), 'review'],
+  [/^\/review\/?$/, () => pages.review(app), 'train'],
   [/^\/certificate\/?$/, () => pages.certificate(app), 'profile'],
   [/^\/account\/?$/, () => pages.account(app), 'account'],
 ];
@@ -28,7 +31,6 @@ function route() {
   const path = location.hash.replace(/^#/, '') || '/';
   runCleanups();
   app.innerHTML = '';
-  $('#nav').classList.remove('open');
   let matched = false;
   for (const [re, fn, nav] of routes) {
     const m = path.match(re);
@@ -42,7 +44,7 @@ function route() {
   if (!matched) pages.notFound(app);
   window.scrollTo({ top: 0, behavior: 'instant' });
   app.focus({ preventScroll: true });
-  const titles = { profile: tr('Profile', 'Profil'), learn: tr('Learn', 'Lernen'), play: tr('Play 3D', '3D-Spiele'), lab: tr('Toolkit', 'Werkzeuge'), glossary: tr('Glossary', 'Glossar'), challenge: 'Challenge', review: tr('Flashcards', 'Karteikarten'), certificate: tr('Certificate', 'Zertifikat'), account: tr('Account', 'Konto'), practice: tr('Practice', 'Training') };
+  const titles = { profile: tr('Profile', 'Profil'), learn: tr('Learn', 'Lernen'), play: tr('Play 3D', '3D-Spiele'), lab: tr('Toolkit', 'Werkzeuge'), glossary: tr('Glossary', 'Glossar'), challenge: 'Challenge', review: tr('Flashcards', 'Karteikarten'), certificate: tr('Certificate', 'Zertifikat'), account: tr('Account', 'Konto'), practice: tr('Practice', 'Training'), train: tr('Practice', 'Üben'), welcome: 'PacketCraft' };
   const seg = path.split('/')[1];
   document.title = titles[seg] ? `${titles[seg]} · PacketCraft` : tr('PacketCraft — Learn Networking by Playing', 'PacketCraft — Netzwerke spielerisch lernen');
   pages.updateDueBadge();
@@ -56,7 +58,6 @@ $('#lang-btn').title = tr('Auf Deutsch umschalten', 'Switch to English');
 $('#lang-btn').addEventListener('click', () => setLang(lang === 'de' ? 'en' : 'de'));
 
 window.addEventListener('hashchange', route);
-$('#menu-btn').addEventListener('click', () => $('#nav').classList.toggle('open'));
 renderXP();
 const openPalette = initPalette(pages.GAMES, pages.TOOLS);
 $('#search-btn').addEventListener('click', openPalette);

@@ -11,10 +11,6 @@ import * as acct from './account.js';
 
 const footer = () => `<footer class="footer"><div class="wrap"><div><b style="color:var(--text);font-family:var(--font-display)">Packet<span style="color:var(--mint)">Craft</span></b> — ${tr('learn networking by poking at it.', 'Netzwerke lernen durch Ausprobieren.')}</div><div>${acct.currentUser() ? tr('Progress is saved to your account', 'Fortschritt wird in deinem Konto gespeichert') : acct.enabled ? `${tr('Progress is saved in your browser', 'Fortschritt wird in deinem Browser gespeichert')} · <a href="#/account">${tr('log in to sync', 'anmelden zum Synchronisieren')}</a>` : tr('Progress is saved in your browser', 'Fortschritt wird in deinem Browser gespeichert')} · <a href="#/profile">${tr('profile & settings', 'Profil & Einstellungen')}</a></div></div></footer>`;
 
-function bindFooter(root) {
-  const r = $('#reset-progress', root);
-  if (r) r.onclick = (e) => { e.preventDefault(); if (confirm(tr('Reset all XP and progress?', 'Alle XP und Fortschritte zurücksetzen?'))) { store.reset(); toast(tr('Progress reset', 'Fortschritt zurückgesetzt')); location.hash = '#/'; } };
-}
 
 /* ---------------- game catalogue ---------------- */
 export const GAMES = [
@@ -67,8 +63,9 @@ export const GAMES = [
 /* ======================================================================
    HOME
    ====================================================================== */
-export async function home(app) {
+export async function home(app, intro = false) {
   const st = store.get();
+  if (!intro && (st.xp > 0 || Object.keys(st.done).length)) return learn(app);
   const done = Object.keys(st.done).length;
   const next = MODULES.find((m) => !store.isDone(m.id)) || MODULES[0];
   app.innerHTML = `
@@ -139,7 +136,6 @@ export async function home(app) {
   </div></section>
   ${footer()}`;
   mountWidgets(app);
-  bindFooter(app);
   if (webglOK()) {
     const { mountHero } = await import('./three/hero.js');
     mountHero($('.hero-3d', app), $('#hero-log', app));
@@ -168,21 +164,34 @@ function pathHTML(compact = false) {
    LEARN INDEX
    ====================================================================== */
 export function learn(app) {
-  const { lvl, into, need } = levelInfo();
-  const done = Object.keys(store.get().done).length;
-  app.innerHTML = `<div class="wrap page-enter" style="padding-top:56px;padding-bottom:80px">
-    <div class="eyebrow">${tr('Course', 'Kurs')}</div><h1 style="font-size:clamp(2.2rem,5vw,3.6rem)">${tr('The learning path', 'Der Lernpfad')}</h1>
-    <p class="lead">${tr(`${MODULES.length} modules in ${LEVELS.length} tracks. Do them in order, or jump to whatever you're curious about — every lesson stands on its own.`, `${MODULES.length} Lektionen in ${LEVELS.length} Spuren. Mach sie der Reihe nach oder spring zu dem, was dich interessiert – jede Lektion steht für sich.`)}</p>
-    <div class="card" style="display:flex;gap:28px;align-items:center;flex-wrap:wrap;margin:28px 0 8px">
-      <div><small class="mono" style="color:var(--muted)">LEVEL</small><div style="font:800 2.4rem var(--font-display)">${lvl}</div></div>
-      <div style="flex:1;min-width:220px"><div style="display:flex;justify-content:space-between" class="mono"><small style="color:var(--muted)">${into}/${need} ${tr(`XP to level ${lvl + 1}`, `XP bis Level ${lvl + 1}`)}</small><small style="color:var(--muted)">${done}/${MODULES.length} ${tr('modules', 'Lektionen')}</small></div>
-        <div class="progress-bar" style="margin-top:8px"><div style="width:${(into / need) * 100}%"></div></div>
-        <div class="progress-bar" style="margin-top:8px"><div style="width:${(done / MODULES.length) * 100}%;background:linear-gradient(90deg,var(--orange),var(--pink))"></div></div></div>
-      <a class="btn ghost" href="#/review">🗂 ${tr('Flashcards', 'Karteikarten')}</a><a class="btn" href="#/challenge">⚡ ${tr('Take the challenge', 'Zur Challenge')}</a>
-    </div>
-    ${pathHTML()}
+  const next = MODULES.find((m) => !store.isDone(m.id));
+  let side = 0;
+  const node = (m) => {
+    const d = store.isDone(m.id), cur = m === next;
+    const x = [0, 1, 0, -1][side++ % 4]; // gentle zig-zag like a trail
+    return `<div class="pm-row" style="--x:${x}">
+      <a class="pm-node ${d ? 'done' : ''} ${cur ? 'cur' : ''}" href="#/learn/${m.id}" style="--mc:${m.color}" aria-label="${esc(m.title)}${d ? ` (${tr('done', 'erledigt')})` : ''}">
+        ${cur ? `<span class="pm-bubble">${Object.keys(store.get().done).length ? tr('Continue', 'Weiter') : 'Start'}</span>` : ''}
+        <span class="pm-ico">${m.icon}</span>${d ? '<span class="pm-check">✓</span>' : ''}
+      </a>
+      <a class="pm-label" href="#/learn/${m.id}"><b>${esc(m.title)}</b><small>${m.minutes} min${m.body.includes('deep-dive') ? ` · ${tr('deep dives', 'Vertiefungen')}` : ''}</small></a>
+    </div>`;
+  };
+  app.innerHTML = `<div class="wrap page-enter" style="padding-top:40px;padding-bottom:80px;max-width:760px">
+    ${todayHTML()}
+    ${LEVELS.map((lv, li) => {
+      const mods = MODULES.filter((m) => m.level === lv.id);
+      const n = mods.filter((m) => store.isDone(m.id)).length, all = n === mods.length;
+      return `<section class="pm-track">
+        <div class="pm-banner" style="--tc:${mods[0].color}"><div><div class="eyebrow">${tr('Section', 'Abschnitt')} ${li + 1}</div><h2>${lv.name}</h2><p>${lv.blurb}</p></div><div class="pm-count"><b>${n}/${mods.length}</b><div class="progress-bar"><div style="width:${(n / mods.length) * 100}%"></div></div></div></div>
+        <div class="pm-trail">${mods.map(node).join('')}
+          <div class="pm-row" style="--x:${[0, 1, 0, -1][side++ % 4]}"><a class="pm-node chest ${all ? 'done' : ''}" href="#/practice/${lv.id}" aria-label="${tr('Checkpoint test', 'Abschnittstest')}"><span class="pm-ico">${all ? '🏆' : '🎯'}</span></a>
+          <a class="pm-label" href="#/practice/${lv.id}"><b>${tr('Checkpoint', 'Abschnittstest')}</b><small>${tr('practice this section', 'diesen Abschnitt üben')}</small></a></div>
+        </div>
+      </section>`;
+    }).join('')}
+    <p style="text-align:center;margin-top:48px"><a href="#/welcome" style="color:var(--muted)">${tr('About PacketCraft', 'Über PacketCraft')} →</a></p>
   </div>${footer()}`;
-  bindFooter(app);
 }
 
 /* ======================================================================
@@ -210,7 +219,6 @@ export function module(app, id) {
         </div>
       </article>
     </div>${footer()}</div>`;
-  bindFooter(app);
   const content = $('#content', app);
   // TOC
   const heads = $$('h2[id]', content);
@@ -269,7 +277,6 @@ export function play(app) {
       <div class="body"><div class="btn-row" style="justify-content:space-between"><span class="tag" style="color:${g.color};border-color:currentColor">${g.tag}</span>${store.best(g.id) ? `<span class="mono" style="font-size:.8rem;color:var(--muted)">${tr('best', 'Rekord')} <b style="color:var(--text)">${store.best(g.id)}</b></span>` : ''}</div>
       <h3 style="margin:12px 0 6px;font-size:1.5rem">${g.title}</h3><p style="margin:0">${g.blurb}</p></div></a>`).join('')}</div>
   </div>${footer()}`;
-  bindFooter(app);
 }
 
 export async function game(app, id) {
@@ -316,11 +323,10 @@ export function lab(app, tool) {
   app.innerHTML = `<div class="wrap page-enter" style="padding-top:56px;padding-bottom:80px">
     <div class="eyebrow">${tr('Toolkit', 'Werkzeuge')}</div><h1 style="font-size:clamp(2.2rem,5vw,3.6rem)">${tr('The network toolkit', 'Der Netzwerk-Werkzeugkasten')}</h1>
     <p class="lead">${tr('Every lab from the course, standalone. Useful as a real calculator long after you finish.', 'Alle Labs aus dem Kurs einzeln. Auch nach dem Kurs als echter Rechner nützlich.')}</p>
-    <div class="tool-tabs" style="margin-top:28px">${TOOLS.map((t) => `<a class="btn small ${t.id === cur.id ? '' : 'ghost'}" href="#/lab/${t.id}">${t.icon} ${t.name}</a>`).join('')}</div>
+    <div class="tool-tabs" style="margin-top:28px">${TOOLS.map((t) => `<a class="btn small ${t.id === cur.id ? '' : 'ghost'}" href="#/lab/${t.id}">${t.icon} ${t.name}</a>`).join('')}<a class="btn small ghost" href="#/glossary">📖 ${tr('Glossary', 'Glossar')}</a></div>
     <div data-widget="${cur.id}"></div>
   </div>${footer()}`;
   mountWidgets(app);
-  bindFooter(app);
 }
 
 /* ======================================================================
@@ -335,7 +341,6 @@ export function glossary(app) {
     <div class="gloss-letters">${letters.map((l) => `<button data-l="${l}">${l}</button>`).join('')}</div>
     <div class="gloss-grid" id="gg"></div>
   </div>${footer()}`;
-  bindFooter(app);
   let letter = null;
   const render = () => {
     const q = $('#gq', app).value.trim().toLowerCase();
@@ -388,7 +393,6 @@ export function challenge(app) {
     <p class="lead">${tr('Questions from every module plus freshly generated subnetting and port puzzles. Faster answers score more; streaks multiply.', 'Fragen aus allen Lektionen plus frisch erzeugte Subnetz- und Port-Rätsel. Schnelle Antworten bringen mehr Punkte, Serien multiplizieren.')}</p>
     <div class="card" id="ch" style="margin-top:28px;padding:clamp(20px,4vw,36px)"></div>
   </div>${footer()}`;
-  bindFooter(app);
   const box = $('#ch', app);
   const best = store.best('challenge');
   box.innerHTML = `<div style="text-align:center"><div style="font-size:3rem">⚡</div><h2>${tr('Ready?', 'Bereit?')}</h2><p>${best ? `${tr('Your best score', 'Dein Rekord')}: <b style="color:var(--mint)">${best}</b>` : tr('Set your first high score.', 'Stell deinen ersten Rekord auf.')}</p><button class="btn" id="ch-go">${tr('Start the clock', 'Uhr starten')}</button></div>`;
@@ -452,16 +456,33 @@ export function todayHTML() {
     <div class="today-actions">
       <a class="btn" href="#/practice">⚡ ${tr('Quick practice', 'Schnelltraining')}</a>
       ${next ? `<a class="btn ghost" href="#/learn/${next.id}">${next.icon} ${tr('Next lesson', 'Nächste Lektion')}</a>` : ''}
-      ${due ? `<a class="btn ghost" href="#/review">🗂 ${due} ${tr('cards due', 'Karten fällig')}</a>` : ''}
+      ${due ? `<a class="btn ghost" href="#/review">🗂 ${due} ${tr(due === 1 ? 'card due' : 'cards due', due === 1 ? 'Karte fällig' : 'Karten fällig')}</a>` : ''}
     </div>
   </div>`;
 }
 
+export function train(app) {
+  const due = srs.dueIds().length;
+  const tile = (href, icon, title, text, extra = '') => `<a class="card hover train-tile" href="${href}"><span class="tt-ico">${icon}</span><div><h3>${title}</h3><p>${text}</p>${extra}</div></a>`;
+  app.innerHTML = `<div class="wrap page-enter" style="padding-top:40px;padding-bottom:80px;max-width:860px">
+    <div class="eyebrow">${tr('Practice', 'Üben')}</div><h1 style="font-size:clamp(2.2rem,5vw,3.4rem)">${tr('Keep it in your head', 'Damit es hängen bleibt')}</h1>
+    ${todayHTML()}
+    <div class="grid train-grid">
+      ${tile('#/practice', '⚡', tr('Quick practice', 'Schnelltraining'), tr('10 questions, 3 lives. Your weak spots come first, mistakes come back.', '10 Fragen, 3 Leben. Deine Schwächen zuerst, Fehler kommen wieder.'))}
+      ${tile('#/review', '🗂', tr('Flashcards', 'Karteikarten'), tr('Spaced repetition: every mistake from quizzes and games ends up here.', 'Verteiltes Wiederholen: Jeder Fehler aus Quiz und Spielen landet hier.'), due ? `<span class="tag orange">${due} ${tr('due now', 'jetzt fällig')}</span>` : `<span class="tag mint">${tr('all caught up', 'alles erledigt')}</span>`)}
+      ${tile('#/challenge', '⏱', 'Challenge', tr('12 questions against the clock. Streaks multiply your score.', '12 Fragen gegen die Uhr. Serien vervielfachen die Punkte.'), store.best('challenge') ? `<span class="tag violet">${tr('best', 'Rekord')} ${store.best('challenge')}</span>` : '')}
+    </div>
+    <h2 style="margin-top:44px">${tr('Checkpoints', 'Abschnittstests')}</h2>
+    <div class="grid train-grid">${LEVELS.map((lv) => tile(`#/practice/${lv.id}`, store.get().awarded[`checkpoint-${lv.id}`] ? '🏆' : '🎯', lv.name, lv.blurb)).join('')}</div>
+  </div>${footer()}`;
+}
+
 const HEARTS = 3, SESSION = 10;
-export function practice(app) {
+export function practice(app, track) {
   const st = store.get();
   const done = MODULES.filter((m) => store.isDone(m.id));
-  const mods = done.length ? done : MODULES.slice(0, 1);
+  const mods = track ? MODULES.filter((m) => m.level === track) : done.length ? done : MODULES.slice(0, 1);
+  if (!mods.length) return notFound(app);
   const all = mods.flatMap((m) => m.quiz.map((q, qi) => ({ q: q.q, a: q.a, right: q.a[q.c], why: q.why, mod: m, card: `q:${m.id}:${qi}` })));
   // weak spots first: questions whose flashcard sits in a low Leitner box
   const weak = shuffle(all.filter((q) => (st.cards[q.card]?.box || 9) <= 2)).slice(0, 4);
@@ -516,6 +537,7 @@ export function practice(app) {
     if (survived) $('#pr-bar', app).style.width = '100%';
     if (xp) store.addXP(xp, tr('Practice', 'Training'));
     if (perfect) store.award('practice-perfect', 20, tr('Flawless practice', 'Fehlerfreies Training'));
+    if (track && survived) store.award(`checkpoint-${track}`, 30, tr('Checkpoint passed', 'Abschnittstest bestanden'));
     sfx.play(survived ? 'win' : 'bad');
     box.innerHTML = `<div style="text-align:center">
       <div style="font-size:3.4rem">${perfect ? '🏆' : survived ? '📦' : '💥'}</div>
@@ -524,7 +546,7 @@ export function practice(app) {
       ${retried.size ? `<p style="color:var(--muted)">${tr('Your mistakes were added to your flashcards.', 'Deine Fehler wurden zu deinen Karteikarten hinzugefügt.')}</p>` : ''}
       <div class="btn-row" style="justify-content:center;margin-bottom:28px"><button class="btn" id="pr-again">${tr('Practice again', 'Noch eine Runde')}</button><a class="btn ghost" href="#/">${tr('Done', 'Fertig')}</a></div>
     </div>${todayHTML()}`;
-    $('#pr-again', box).onclick = () => practice(app);
+    $('#pr-again', box).onclick = () => practice(app, track);
   }
   const onKey = (e) => {
     if (state === 'q' && e.key >= '1' && e.key <= '4') { const b = $$('.quiz-opt', box)[+e.key - 1]; if (b) answer(b.dataset.a); }
@@ -553,7 +575,7 @@ export const BADGES = [
   { icon: '🎓', name: tr('Graduate', 'Absolvent'), desc: tr('Complete all modules', 'Alle Lektionen abschließen'), test: () => MODULES.every((m) => store.isDone(m.id)) },
   { icon: '🤿', name: tr('Deep diver', 'Tiefentaucher'), desc: tr('Open 10 deep dives', '10 Vertiefungen öffnen'), test: () => countPrefix('deep-') >= 10 },
   { icon: '🗂', name: tr('Card collector', 'Kartensammler'), desc: tr('Learn 100 flashcards (box 3+)', '100 Karteikarten gelernt (Fach 3+)'), test: () => srs.learnedCount() >= 100 },
-  { icon: '📅', name: tr('Habit', 'Gewohnheit'), desc: tr('Review 7 days in a row', '7 Tage am Stück wiederholen'), test: () => store.get().streak.days >= 7 },
+  { icon: '📅', name: tr('Habit', 'Gewohnheit'), desc: tr('Learn 7 days in a row', '7 Tage am Stück lernen'), test: () => dayStreak(store.get().days) >= 7 },
   { icon: '🧮', name: tr('Subnet slayer', 'Subnetz-Bezwinger'), desc: tr('Reach a 5-streak in subnet drills', '5er-Serie im Subnetz-Training'), test: () => has('subnet-win-5') },
   { icon: '🧭', name: 'Packet Runner', desc: tr('Clear all 5 routing levels', 'Alle 5 Routing-Level schaffen'), test: () => has('runner-win') },
   { icon: '🧅', name: tr('Stack master', 'Stack-Meister'), desc: tr('Finish Encapsulation Elevator', 'Encapsulation Elevator beenden'), test: () => has('tower-win') },
@@ -626,7 +648,6 @@ export function profile(app) {
       </div>
     </div>
   </div>${footer()}`;
-  bindFooter(app);
   const name = $('#pf-name', app);
   name.addEventListener('change', () => { st.name = name.value.trim().slice(0, 60); store.save(); toast(tr('Name saved', 'Name gespeichert')); profile(app); });
   $('#pf-out', app)?.addEventListener('click', () => acct.logout());
@@ -658,7 +679,6 @@ function candidateIds() {
 }
 export function account(app) {
   acct.page(app, footer());
-  bindFooter(app);
 }
 
 export function updateDueBadge() {
@@ -674,7 +694,7 @@ export function review(app) {
   const queue = [...srs.dueIds(), ...srs.freshIds(candidateIds()).map((id) => ({ fresh: id }))]
     .map((x) => (typeof x === 'string' ? { id: x } : { id: x.fresh, fresh: true }))
     .filter((c) => cardContent(c.id));
-  let cur = null, flipped = false;
+  let cur = null, flipped = false, sessionXP = 0;
   app.innerHTML = `<div class="wrap page-enter" style="padding-top:56px;padding-bottom:80px;max-width:760px">
     <div class="eyebrow">${tr('Learning system', 'Lernsystem')}</div><h1 style="font-size:clamp(2.2rem,5vw,3.6rem)">${tr('Flashcards', 'Karteikarten')}</h1>
     <p class="lead">${tr('Spaced repetition: cards you know come back later and later, mistakes come back today. Every wrong answer in quizzes and games lands here automatically.', 'Verteiltes Wiederholen: Bekannte Karten kommen immer später wieder, Fehler noch heute. Jede falsche Antwort aus Quiz und Spielen landet automatisch hier.')}</p>
@@ -684,16 +704,15 @@ export function review(app) {
       <div class="tbl-wrap"><table class="tbl"><tr><th>${tr('Box', 'Fach')}</th>${[1, 2, 3, 4, 5].map((b) => `<td>${b}</td>`).join('')}</tr><tr><th>${tr('Next review', 'Nächste Wiederholung')}</th>${srs.INTERVAL_DAYS.slice(1).map((d) => `<td>${d ? tr(`in ${d} d`, `in ${d} T.`) : tr('today', 'heute')}</td>`).join('')}</tr></table></div>
       <p>${tr(`New cards come from modules you completed (${srs.NEW_PER_DAY} per day).`, `Neue Karten kommen aus abgeschlossenen Lektionen (${srs.NEW_PER_DAY} pro Tag).`)}</p></div></details>
   </div>${footer()}`;
-  bindFooter(app);
   const area = $('#fc-area', app);
 
   function stats() {
-    const d = st.daily.date === srs.today() ? st.daily.count : 0;
+    const xp = todayXP();
     const boxes = [1, 2, 3, 4, 5].map((b) => Object.values(st.cards).filter((c) => c.box === b).length);
     $('#fc-stats', app).innerHTML = `
       <div><small>${tr('LEFT TODAY', 'HEUTE OFFEN')}</small><b>${queue.length + (cur ? 1 : 0)}</b></div>
-      <div><small>${tr('DAILY GOAL', 'TAGESZIEL')}</small><b>${Math.min(d, srs.DAILY_GOAL)}/${srs.DAILY_GOAL}</b><div class="progress-bar"><div style="width:${Math.min(100, (d / srs.DAILY_GOAL) * 100)}%"></div></div></div>
-      <div><small>${tr('STREAK', 'SERIE')}</small><b>${st.streak.days} 🔥</b></div>
+      <div><small>${tr('DAILY GOAL', 'TAGESZIEL')}</small><b>${Math.min(xp, st.goal)}/${st.goal} XP</b><div class="progress-bar"><div style="width:${Math.min(100, (xp / st.goal) * 100)}%"></div></div></div>
+      <div><small>${tr('THIS SESSION', 'DIESE RUNDE')}</small><b>${sessionXP ? `+${sessionXP} XP` : '—'}</b></div>
       <div><small>${tr('BOXES 1–5', 'FÄCHER 1–5')}</small><div class="fc-boxes">${boxes.map((n, i) => `<span title="${tr('Box', 'Fach')} ${i + 1}" style="height:${8 + Math.min(40, n * 2)}px"></span>`).join('')}</div></div>`;
     updateDueBadge();
   }
@@ -730,9 +749,9 @@ export function review(app) {
     if (cur.fresh) srs.markFresh();
     srs.answer(cur.id, ok);
     if (!ok) queue.push({ id: cur.id }); // mistakes come back in this session
-    if (ok) store.addXP(2, tr('Card reviewed', 'Karte wiederholt'));
-    if (st.daily.count === srs.DAILY_GOAL) store.award(`fc-goal-${srs.today()}`, 20, tr('Flashcard goal reached!', 'Karteikarten-Ziel erreicht!'));
+    if (ok) { store.addXP(2, '', true); sessionXP += 2; }
     next();
+    if (!cur && sessionXP) toast(`<span>${tr('Flashcards done', 'Karteikarten erledigt')}</span> <b>+${sessionXP} XP</b>`, 'xp');
   }
   const onKey = (e) => {
     if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;

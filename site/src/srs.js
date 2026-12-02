@@ -4,7 +4,6 @@ import { store } from './core.js';
 // Box 1 = review again today, box 5 = long-term memory.
 export const INTERVAL_DAYS = [0, 0, 1, 3, 7, 16]; // index = box
 const DAY = 86400000;
-export const DAILY_GOAL = 20;
 export const NEW_PER_DAY = 10;
 
 /** Pure: next card state after an answer. */
@@ -27,14 +26,6 @@ export function flag(id) {
 export function answer(id, ok) {
   const st = store.get();
   st.cards[id] = grade(st.cards[id], ok);
-  const d = today();
-  if (st.daily.date !== d) st.daily = { date: d, count: 0, fresh: 0 };
-  st.daily.count++;
-  // streak: consecutive calendar days with at least one review
-  if (st.streak.last !== d) {
-    const yesterday = today(Date.now() - DAY);
-    st.streak = { days: st.streak.last === yesterday ? st.streak.days + 1 : 1, last: d };
-  }
   store.save();
 }
 
@@ -48,7 +39,7 @@ export function freshIds(candidates) {
 }
 export function markFresh() {
   const st = store.get();
-  if (st.daily.date !== today()) st.daily = { date: today(), count: 0, fresh: 0 };
+  if (st.daily.date !== today()) st.daily = { date: today(), fresh: 0 };
   st.daily.fresh = (st.daily.fresh || 0) + 1;
 }
 export const learnedCount = () => Object.values(cards()).filter((c) => c.box >= 3).length;
