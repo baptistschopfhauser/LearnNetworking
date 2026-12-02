@@ -12,3 +12,6 @@ alter table public.progress enable row level security;
 create policy "own progress: select" on public.progress for select using (auth.uid() = user_id);
 create policy "own progress: insert" on public.progress for insert with check (auth.uid() = user_id);
 create policy "own progress: update" on public.progress for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- Needed when "Grant API access to new tables automatically" is off; harmless otherwise.
+grant select, insert, update on public.progress to authenticated;
