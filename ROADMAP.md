@@ -33,7 +33,7 @@ Bestehende Bausteine, die wiederverwendet werden:
 - Nur aktive Sprache laden: `data/modules.js` / `glossary.js` per dynamischem Import, `build.target: 'es2022'` in `site/vite.config.js` (Top-Level-Await). Ziel: Startdatei < 250 kB.
 - Seiten mit schweren Widgets lazy laden (Lektion/Werkzeuge).
 - PWA: `manifest.webmanifest`, Icons, Service Worker (Cache der gebauten Assets, offline-fähig), „App installieren“-Hinweis im Profil.
-- Optional später: Serien-Erinnerung per Push (braucht Server-Komponente → Phase 7).
+- Serien-Erinnerung per Push: entfällt (Phase 7 gestrichen).
 - Prüfen: Build-Größen vergleichen, Lighthouse-PWA-Check mit vorinstalliertem Chromium, Offline-Reload in Playwright.
 
 ## Phase 4 – Bestenliste & Ligen ✅
@@ -54,7 +54,7 @@ Bestehende Bausteine, die wiederverwendet werden:
 - 3D-Spiele: „Packet Sniffer“ (Wireshark-artige Filter, Angreifer finden) und „Congestion Racer“ (TCP-Reno-Staufenster als Rennen). Logik rein in `gamelogic.js` + selftest.
 - Prüfen: selftest EN/DE-Konsistenz (existiert), Spiel per Playwright durchklicken.
 
-## Phase 7 – KI-Tutor + eigene Domain & SEO
+## Phase 7 – KI-Tutor + eigene Domain & SEO ❌ (gestrichen am 2026-12-02, vom Nutzer nicht gewünscht)
 - KI-Tutor: „Frag den Tutor“-Knopf in Lektionen und nach falschen Antworten; Supabase Edge Function ruft die Claude API (Schlüssel als Supabase-Secret, nie im Client), Ratenlimit pro Nutzer, Kontext = Lektionstext + Frage. Braucht vom Nutzer einen API-Schlüssel (Kosten!).
 - Domain: Nutzer kauft Domain → `CNAME`-Datei + DNS-Anleitung; Supabase Site URL anpassen.
 - SEO: Meta/OG-Bilder pro Lektion, `sitemap.xml`, sprechende Titel; ggf. Pre-Render der Lektionen (Hash-Routing ist für Google schlecht → Wechsel auf History-Routing mit `404.html`-Fallback prüfen).
@@ -69,4 +69,4 @@ Bestehende Bausteine, die wiederverwendet werden:
 4. Supabase-SQL (Phasen 2, 4, 5) gibt der Nutzer im SQL Editor selbst ein; ich liefere es fertig.
 
 ## Offene Punkte zum Klären bei Phasenstart
-- Phase 7: API-Schlüssel und Budget für den KI-Tutor, Wunsch-Domain
+- keine: Die Roadmap ist abgeschlossen.
