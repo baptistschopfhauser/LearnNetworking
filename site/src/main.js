@@ -3,6 +3,7 @@ import { $, $$, renderXP, runCleanups } from './core.js';
 import * as pages from './pages.js';
 import { initPalette } from './palette.js';
 import { lang, tr, setLang } from './i18n.js';
+import * as account from './account.js';
 
 const app = $('#app');
 
@@ -19,6 +20,7 @@ const routes = [
   [/^\/profile\/?$/, () => pages.profile(app), 'profile'],
   [/^\/review\/?$/, () => pages.review(app), 'review'],
   [/^\/certificate\/?$/, () => pages.certificate(app), 'profile'],
+  [/^\/account\/?$/, () => pages.account(app), 'account'],
 ];
 
 function route() {
@@ -39,7 +41,7 @@ function route() {
   if (!matched) pages.notFound(app);
   window.scrollTo({ top: 0, behavior: 'instant' });
   app.focus({ preventScroll: true });
-  const titles = { profile: tr('Profile', 'Profil'), learn: tr('Learn', 'Lernen'), play: tr('Play 3D', '3D-Spiele'), lab: tr('Toolkit', 'Werkzeuge'), glossary: tr('Glossary', 'Glossar'), challenge: 'Challenge', review: tr('Flashcards', 'Karteikarten'), certificate: tr('Certificate', 'Zertifikat') };
+  const titles = { profile: tr('Profile', 'Profil'), learn: tr('Learn', 'Lernen'), play: tr('Play 3D', '3D-Spiele'), lab: tr('Toolkit', 'Werkzeuge'), glossary: tr('Glossary', 'Glossar'), challenge: 'Challenge', review: tr('Flashcards', 'Karteikarten'), certificate: tr('Certificate', 'Zertifikat'), account: tr('Account', 'Konto') };
   const seg = path.split('/')[1];
   document.title = titles[seg] ? `${titles[seg]} · PacketCraft` : tr('PacketCraft — Learn Networking by Playing', 'PacketCraft — Netzwerke spielerisch lernen');
   pages.updateDueBadge();
@@ -57,4 +59,5 @@ $('#menu-btn').addEventListener('click', () => $('#nav').classList.toggle('open'
 renderXP();
 const openPalette = initPalette(pages.GAMES, pages.TOOLS);
 $('#search-btn').addEventListener('click', openPalette);
+account.init();
 route();

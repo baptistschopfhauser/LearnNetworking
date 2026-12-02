@@ -6,9 +6,10 @@ import { tr, lang } from './i18n.js';
 import * as srs from './srs.js';
 import { sfx } from './sfx.js';
 import { mountWidgets, WIDGETS } from './widgets/index.js';
+import * as acct from './account.js';
 
 
-const footer = () => `<footer class="footer"><div class="wrap"><div><b style="color:var(--text);font-family:var(--font-display)">Packet<span style="color:var(--mint)">Craft</span></b> — ${tr('learn networking by poking at it.', 'Netzwerke lernen durch Ausprobieren.')}</div><div>${tr('Progress is saved in your browser', 'Fortschritt wird in deinem Browser gespeichert')} · <a href="#/" id="reset-progress">${tr('reset progress', 'Fortschritt zurücksetzen')}</a></div></div></footer>`;
+const footer = () => `<footer class="footer"><div class="wrap"><div><b style="color:var(--text);font-family:var(--font-display)">Packet<span style="color:var(--mint)">Craft</span></b> — ${tr('learn networking by poking at it.', 'Netzwerke lernen durch Ausprobieren.')}</div><div>${acct.currentUser() ? tr('Progress is saved to your account', 'Fortschritt wird in deinem Konto gespeichert') : acct.enabled ? `${tr('Progress is saved in your browser', 'Fortschritt wird in deinem Browser gespeichert')} · <a href="#/account">${tr('log in to sync', 'anmelden zum Synchronisieren')}</a>` : tr('Progress is saved in your browser', 'Fortschritt wird in deinem Browser gespeichert')} · <a href="#/" id="reset-progress">${tr('reset progress', 'Fortschritt zurücksetzen')}</a></div></div></footer>`;
 
 function bindFooter(root) {
   const r = $('#reset-progress', root);
@@ -479,6 +480,7 @@ export function profile(app) {
       <div class="card"><small class="mono" style="color:var(--muted)">${tr('MODULES', 'LEKTIONEN')}</small><div class="big-score" style="margin:6px 0 10px;color:var(--orange)">${done}/${MODULES.length}</div><div class="progress-bar"><div style="width:${(done / MODULES.length) * 100}%;background:linear-gradient(90deg,var(--orange),var(--pink))"></div></div></div>
       <div class="card"><small class="mono" style="color:var(--muted)">${tr('FLASHCARD STREAK', 'KARTEIKARTEN-SERIE')}</small><div class="big-score" style="margin:6px 0 10px;color:var(--yellow)">${st.streak.days} 🔥</div><small class="mono" style="color:var(--muted)">${srs.learnedCount()} ${tr('cards learned', 'Karten gelernt')}</small></div>
     </div>
+    ${acct.enabled && !acct.currentUser() ? `<div class="callout"><span class="ci">☁️</span><div><p>${tr('Your progress only lives in this browser.', 'Dein Fortschritt liegt nur in diesem Browser.')} <a href="#/account">${tr('Log in to keep it on every device →', 'Melde dich an, um ihn überall zu haben →')}</a></p></div></div>` : ''}
     ${allDone ? `<div class="callout"><span class="ci">🎓</span><div><p><b>${tr('You finished every module!', 'Du hast alle Lektionen abgeschlossen!')}</b> <a href="#/certificate">${tr('Get your certificate →', 'Hol dir dein Zertifikat →')}</a></p></div></div>` : `<p style="color:var(--muted)">🎓 ${tr(`Finish all ${MODULES.length} modules to unlock your certificate.`, `Schließe alle ${MODULES.length} Lektionen ab, um dein Zertifikat freizuschalten.`)}</p>`}
     <h2>${tr('Badges', 'Abzeichen')} <span class="mono" style="font-size:1rem;color:var(--muted)">${got}/${BADGES.length}</span></h2>
     <div class="badge-grid">${BADGES.map((b) => { const ok = b.test(); return `<div class="badge ${ok ? 'on' : ''}"><div class="badge-ico">${ok ? b.icon : '🔒'}</div><b>${b.name}</b><small>${b.desc}</small></div>`; }).join('')}</div>
@@ -512,6 +514,11 @@ function candidateIds() {
   const ids = new Set(mods.map((m) => m.id));
   return [...mods.flatMap((m) => m.quiz.map((_, qi) => `q:${m.id}:${qi}`)), ...GLOSSARY_EN.filter(([, , mod]) => ids.has(mod)).map(([t]) => `g:${t}`)];
 }
+export function account(app) {
+  acct.page(app, footer());
+  bindFooter(app);
+}
+
 export function updateDueBadge() {
   const b = document.getElementById('due-badge');
   if (!b) return;

@@ -37,9 +37,11 @@ function load() {
     return structuredClone(defaultState);
   }
 }
+let onSave = null; // set by account.js to push progress to the cloud
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage unavailable */ }
   renderXP();
+  onSave?.(state);
 }
 
 export const store = {
@@ -67,6 +69,9 @@ export const store = {
   },
   best: (game) => state.games[game] || 0,
   reset() { state = structuredClone(defaultState); save(); },
+  /** Replace all progress (e.g. with the copy loaded from the user's account). */
+  replace(data) { state = { ...structuredClone(defaultState), ...data }; save(); },
+  onSave(fn) { onSave = fn; },
   /** Persist after mutating state returned by get(). */
   save() { save(); },
 };

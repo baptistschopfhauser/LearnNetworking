@@ -574,3 +574,7 @@ body:has(.game-shell) #toast-root { top: calc(var(--topbar-h) + 84px); bottom: a
 .b-checks { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; font: .85rem var(--font-body); }
 .b-checks li { color: var(--text-dim); }
 .b-checks li.ok { color: var(--mint); }
+.acct-btn { display: inline-flex; gap: 6px; align-items: center; text-decoration: none; white-space: nowrap; }
+.acct-btn[hidden] { display: none; }
+.nav-acct { display: none; }
+@media (max-width: 860px) { .acct-btn { display: none; } .nav-acct:not([hidden]) { display: block; } }

@@ -1,0 +1,109 @@
+// Optional user accounts via Supabase: each signed-in user gets their own progress, synced to the cloud.
+import { store, toast, esc } from './core.js';
+import { tr } from './i18n.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
+
+export const enabled = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
+let sb = null, user = null, timer = null, applying = false;
+export let syncState = 'idle'; // idle | saving | saved | error
+
+const rerender = () => window.dispatchEvent(new HashChangeEvent('hashchange'));
+export const currentUser = () => user;
+
+function setUser(u) {
+  user = u;
+  const btn = document.getElementById('acct-btn');
+  if (btn) btn.hidden = !enabled;
+  document.querySelector('.nav-acct').hidden = !enabled;
+  if (btn) { btn.innerHTML = u ? '👤 ✓' : `👤 <span class="acct-label">${tr('Log in', 'Anmelden')}</span>`; btn.title = u ? u.email : tr('Log in to save your progress', 'Anmelden, um deinen Fortschritt zu speichern'); }
+}
+
+async function push() {
+  clearTimeout(timer);
+  if (!user) return;
+  syncState = 'saving';
+  const { error } = await sb.from('progress').upsert({ user_id: user.id, data: store.get(), updated_at: new Date().toISOString() });
+  syncState = error ? 'error' : 'saved';
+  if (error) console.error('progress sync failed', error);
+}
+
+async function pull() {
+  const { data, error } = await sb.from('progress').select('data').eq('user_id', user.id).maybeSingle();
+  if (error) { syncState = 'error'; toast(tr('Could not load your progress', 'Fortschritt konnte nicht geladen werden')); return; }
+  if (data) {
+    applying = true; store.replace(data.data); applying = false;
+    toast(tr('Progress loaded', 'Fortschritt geladen'), 'xp');
+  } else {
+    await push(); // first login: keep what was done as guest
+  }
+  rerender();
+}
+
+export async function init() {
+  setUser(null);
+  if (!enabled) return;
+  const { createClient } = await import('@supabase/supabase-js');
+  // pkce puts the e-mail confirmation code in ?code=, which doesn't clash with the #/ hash router
+  sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { flowType: 'pkce' } });
+  store.onSave(() => { if (user && !applying) { clearTimeout(timer); timer = setTimeout(push, 1500); } });
+  addEventListener('visibilitychange', () => { if (document.hidden && timer) push(); });
+  sb.auth.onAuthStateChange((_event, session) => {
+    const u = session?.user || null;
+    if (u?.id === user?.id) return; // token refresh etc.
+    const wasIn = !!user;
+    setUser(u);
+    // supabase-js must not be awaited inside this callback, hence the timeout
+    if (u) setTimeout(pull, 0);
+    else if (wasIn) { store.reset(); rerender(); } // next person on this device starts fresh
+  });
+  await sb.auth.getSession(); // waits until a ?code= from Google or the e-mail link has been exchanged
+  if (location.search.includes('code=')) history.replaceState(null, '', location.pathname + location.hash);
+}
+
+/* ---------------- #/account page ---------------- */
+export function page(app, footer) {
+  const wrap = (inner) => `<div class="wrap page-enter" style="padding-top:56px;padding-bottom:80px;max-width:520px">
+    <div class="eyebrow">${tr('Account', 'Konto')}</div>${inner}</div>${footer}`;
+
+  if (!enabled) {
+    app.innerHTML = wrap(`<h1>${tr('Accounts are off', 'Konten sind aus')}</h1><p style="color:var(--muted)">${tr('This copy of PacketCraft has no Supabase project configured, so progress is saved in this browser only.', 'Für diese PacketCraft-Version ist kein Supabase-Projekt eingerichtet, daher wird der Fortschritt nur in diesem Browser gespeichert.')}</p>`);
+    return;
+  }
+  if (user) {
+    const status = { idle: '', saving: tr('Saving…', 'Speichert …'), saved: tr('✓ Synced to the cloud', '✓ In der Cloud gespeichert'), error: tr('⚠ Last sync failed', '⚠ Letzte Synchronisierung fehlgeschlagen') }[syncState];
+    app.innerHTML = wrap(`<h1>${tr('Signed in', 'Angemeldet')}</h1>
+      <p>${tr('Logged in as', 'Angemeldet als')} <b>${esc(user.email)}</b>.</p>
+      <p style="color:var(--muted)">${tr('Your progress is saved to your account and follows you to every device.', 'Dein Fortschritt wird in deinem Konto gespeichert und ist auf jedem Gerät verfügbar.')} <span class="mono">${status}</span></p>
+      <div class="btn-row"><a class="btn" href="#/profile">${tr('View progress', 'Fortschritt ansehen')}</a><button class="btn ghost" id="acct-out">${tr('Log out', 'Abmelden')}</button></div>`);
+    app.querySelector('#acct-out').onclick = async () => { await push(); await sb.auth.signOut(); };
+    return;
+  }
+  app.innerHTML = wrap(`<h1>${tr('Log in', 'Anmelden')}</h1>
+    <p style="color:var(--muted)">${tr('Create a free account to keep your XP, lessons and flashcards on every device. What you did as a guest is kept on your first login.', 'Erstelle ein kostenloses Konto, damit XP, Lektionen und Karteikarten auf jedem Gerät verfügbar sind. Was du als Gast geschafft hast, wird bei der ersten Anmeldung übernommen.')}</p>
+    <button class="btn ghost" id="acct-google" style="width:100%;justify-content:center;margin-top:20px"><svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>&nbsp; ${tr('Continue with Google', 'Mit Google anmelden')}</button>
+    <p style="text-align:center;color:var(--muted);margin:16px 0 0" class="mono">${tr('or with e-mail', 'oder mit E-Mail')}</p>
+    <form id="acct-form" style="display:flex;flex-direction:column;gap:14px;margin-top:12px">
+      <div class="field"><label for="acct-email">${tr('E-mail', 'E-Mail')}</label><input class="input" id="acct-email" type="email" autocomplete="email" required></div>
+      <div class="field"><label for="acct-pw">${tr('Password', 'Passwort')}</label><input class="input" id="acct-pw" type="password" autocomplete="current-password" minlength="6" required></div>
+      <div class="btn-row"><button class="btn" value="in">${tr('Log in', 'Anmelden')}</button><button class="btn ghost" value="up">${tr('Create account', 'Konto erstellen')}</button></div>
+      <p id="acct-msg" role="status" style="min-height:1.5em;color:var(--muted)"></p>
+    </form>`);
+  const form = app.querySelector('#acct-form'), msg = app.querySelector('#acct-msg');
+  app.querySelector('#acct-google').onclick = async () => {
+    const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
+    if (error) msg.textContent = '⚠ ' + error.message;
+  };
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const email = form.querySelector('#acct-email').value.trim(), password = form.querySelector('#acct-pw').value;
+    const btns = form.querySelectorAll('button'); btns.forEach((b) => (b.disabled = true));
+    msg.textContent = '…';
+    const { data, error } = e.submitter?.value === 'up'
+      ? await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } })
+      : await sb.auth.signInWithPassword({ email, password });
+    btns.forEach((b) => (b.disabled = false));
+    if (error) msg.textContent = '⚠ ' + error.message;
+    else if (!data.session) msg.textContent = tr('Almost done: check your inbox and click the confirmation link.', 'Fast geschafft: Öffne dein Postfach und klicke auf den Bestätigungslink.');
+    // with a session, onAuthStateChange takes over
+  };
+}

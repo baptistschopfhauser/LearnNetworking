@@ -1,0 +1,5 @@
+// Supabase project settings (Dashboard → Project Settings → API).
+// The anon key is public by design; the row level security policies in supabase/schema.sql protect the data.
+// Leave both empty to run the site without accounts (progress stays in this browser only).
+export const SUPABASE_URL = '';
+export const SUPABASE_ANON_KEY = '';
