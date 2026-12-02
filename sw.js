@@ -2,8 +2,8 @@
 // built files (hashed names, never change) and fonts come from the cache first.
 // Supabase and other hosts are never touched.
 // The build (site/vite.config.js) fills in every built file, so the whole app works offline after the first visit.
-const FILES = ["assets/blocks-Dv03UPTP.js","assets/builder-DlBwoLrk.js","assets/common-CzEBthmt.js","assets/core-BX4MVq9N.js","assets/defender-CfN_mlH6.js","assets/dist-pHgv9sDV.js","assets/dnsdetective-B-POC7Kd.js","assets/gamelogic-Dfyr3IFw.js","assets/glossary.de-Bw7awA4j.js","assets/hero-DmY-8kT5.js","assets/i18n-D2J1CDvC.js","assets/index-BxRluxlr.css","assets/index-D0YK9DlT.js","assets/journey-7XvhAkkU.js","assets/modules.de-CZg_0IDJ.js","assets/modules.en-KPLQJKFM.js","assets/net6-DwTpp0qv.js","assets/runner-ikAXSInR.js","assets/sfx-BVSXs3sx.js","assets/srs-DIydJV5q.js","assets/subnetblocks-BRUb7s9U.js","assets/tower-8DOnuYBG.js","assets/widgets-DdJ8brK1.js"];
-const CACHE = 'packetcraft-3482f758f1'; // new build → new cache, old ones are deleted on activate
+const FILES = ["assets/blocks-Dv03UPTP.js","assets/builder-CgPZ5SCA.js","assets/common-DcMBpGUE.js","assets/core-CUtI8vRh.js","assets/defender-H5UPMNcs.js","assets/dist-pHgv9sDV.js","assets/dnsdetective-BLDBXA_5.js","assets/gamelogic-Dfyr3IFw.js","assets/glossary.de-Bw7awA4j.js","assets/hero-DiVyDV5f.js","assets/i18n-D2J1CDvC.js","assets/index-Bv-Ca2iQ.js","assets/index-DhWmdIUy.css","assets/journey-DL6XO2rg.js","assets/modules.de-CZg_0IDJ.js","assets/modules.en-KPLQJKFM.js","assets/net6-DwTpp0qv.js","assets/runner-DTLjF8SZ.js","assets/sfx-BVSXs3sx.js","assets/srs-DY7jNXkY.js","assets/subnetblocks-CiPAsdeO.js","assets/tower-Z5D7Oaw8.js","assets/widgets-BZlmRMhP.js"];
+const CACHE = 'packetcraft-0d5cd41a46'; // new build → new cache, old ones are deleted on activate
 const HOME = new URL('./', self.location).href;
 
 self.addEventListener('install', (e) => {

@@ -1,4 +1,4 @@
-import { webglOK, h, $, $$, store, levelInfo, esc, shuffle, pick, rand, intToIp, subnetInfo, loop, onCleanup, toast, dayStreak, todayXP, dayKey } from './core.js';
+import { webglOK, h, $, $$, store, levelInfo, esc, shuffle, pick, rand, intToIp, subnetInfo, loop, onCleanup, toast, dayStreak, todayXP, dayKey, weekXP } from './core.js';
 import { MODULES, LEVELS, moduleById } from './data/modules.js';
 import { GLOSSARY } from './data/glossary.js';
 import { GLOSSARY_EN } from './data/glossary.en.js';
@@ -473,6 +473,7 @@ export function train(app) {
       ${tile('#/practice', '⚡', tr('Quick practice', 'Schnelltraining'), tr('10 questions, 3 lives. Your weak spots come first, mistakes come back.', '10 Fragen, 3 Leben. Deine Schwächen zuerst, Fehler kommen wieder.'))}
       ${tile('#/review', '🗂', tr('Flashcards', 'Karteikarten'), tr('Spaced repetition: every mistake from quizzes and games ends up here.', 'Verteiltes Wiederholen: Jeder Fehler aus Quiz und Spielen landet hier.'), due ? `<span class="tag orange">${due} ${tr('due now', 'jetzt fällig')}</span>` : `<span class="tag mint">${tr('all caught up', 'alles erledigt')}</span>`)}
       ${tile('#/challenge', '⏱', 'Challenge', tr('12 questions against the clock. Streaks multiply your score.', '12 Fragen gegen die Uhr. Serien vervielfachen die Punkte.'), store.best('challenge') ? `<span class="tag violet">${tr('best', 'Rekord')} ${store.best('challenge')}</span>` : '')}
+      ${tile('#/leaderboard', '🏆', tr('Leaderboard', 'Bestenliste'), tr('Weekly leagues from Bronze to Diamond: the best move up every Sunday.', 'Wöchentliche Ligen von Bronze bis Diamant: Die Besten steigen jeden Sonntag auf.'))}
       ${tile('#/exam', '🎓', tr('Final exam', 'Abschlussprüfung'), tr(`${EXAM_N} questions from every lesson in ${EXAM_MIN} minutes. Results only at the end.`, `${EXAM_N} Fragen aus allen Lektionen in ${EXAM_MIN} Minuten. Ergebnis erst am Ende.`), store.get().exams.length ? `<span class="tag ${has('exam-pass') ? 'mint' : 'orange'}">${tr('best', 'Bestes')} ${Math.max(...store.get().exams.map((x) => pct(x.score, x.total)))} %</span>` : '')}
     </div>
     <h2 style="margin-top:44px">${tr('Checkpoints', 'Abschnittstests')}</h2>
@@ -742,6 +743,49 @@ export function exam(app) {
   }
 }
 
+/* ======================================================================
+   LEADERBOARD — weekly XP, leagues (promotion/relegation by rotate_leagues() in supabase/schema.sql)
+   ====================================================================== */
+export const LEAGUES = [['🥉', 'Bronze'], ['🥈', tr('Silver', 'Silber')], ['🥇', 'Gold'], ['🔷', tr('Sapphire', 'Saphir')], ['♦️', tr('Ruby', 'Rubin')], ['💎', tr('Diamond', 'Diamant')]];
+const UP = 0.2; // share that moves up / down each week (same as the SQL)
+export async function leaderboard(app, all = false) {
+  const user = acct.currentUser(), st = store.get();
+  app.innerHTML = `<div class="wrap page-enter" style="padding-top:40px;padding-bottom:80px;max-width:760px">
+    <div class="eyebrow">🏆 ${tr('Leaderboard', 'Bestenliste')}</div><div id="lb"><p style="color:var(--muted)">…</p></div>
+  </div>${footer()}`;
+  const box = $('#lb', app);
+  if (!acct.enabled) { box.innerHTML = `<h1>${tr('Leaderboard', 'Bestenliste')}</h1><p>${tr('This copy of PacketCraft has no accounts configured.', 'Für diese PacketCraft-Version sind keine Konten eingerichtet.')}</p>`; return; }
+  const me = user ? await acct.myLeague() : null;
+  const league = me?.league ?? 0, showAll = all || !user;
+  const { rows, error } = await acct.board(showAll ? null : league);
+  if (!box.isConnected) return; // navigated away while loading
+  if (error) { box.innerHTML = `<h1>${tr('Leaderboard', 'Bestenliste')}</h1><p style="color:var(--muted)">${tr('The leaderboard isn’t set up yet.', 'Die Bestenliste ist noch nicht eingerichtet.')}</p>`; return; }
+  // own row with the freshest local XP (the cloud copy lags a moment behind)
+  const mine = user && rows.find((r) => r.user_id === user.id);
+  if (mine) { mine.week_xp = Math.max(mine.week_xp, weekXP(st.days)); rows.sort((a, b) => b.week_xp - a.week_xp); }
+  const n = rows.length, up = Math.max(1, Math.floor(n * UP)), down = n >= 5 ? Math.floor(n * UP) : 0;
+  const left = 6 - ((new Date().getDay() + 6) % 7);
+  const ava = (r) => r.avatar_url ? `<span class="ava"><img src="${esc(r.avatar_url)}" alt="" referrerpolicy="no-referrer"></span>` : `<span class="ava">${esc((r.display_name || '?')[0].toUpperCase())}</span>`;
+  box.innerHTML = `<div class="card lb-head">
+      <div class="lb-badge">${showAll && !user ? '🏆' : LEAGUES[league][0]}</div>
+      <div>
+        <h1>${user ? `${tr('League', 'Liga')} ${LEAGUES[league][1]}` : tr('This week', 'Diese Woche')}</h1>
+        <p>${tr(`Earn XP this week. Every Sunday night the top ${UP * 100} % of each league move up, the bottom ${UP * 100} % move down.`, `Sammle diese Woche XP. Jeden Sonntagabend steigen die besten ${UP * 100} % jeder Liga auf, die letzten ${UP * 100} % ab.`)}
+          <b>${left ? tr(`${left} day${left > 1 ? 's' : ''} left`, `Noch ${left} ${left > 1 ? 'Tage' : 'Tag'}`) : tr('Ends tonight', 'Endet heute Abend')}</b></p>
+        ${me?.last_result ? `<p class="lb-last ${me.last_result > 0 ? 'up' : 'down'}">${me.last_result > 0 ? `⬆ ${tr('Promoted last week!', 'Letzte Woche aufgestiegen!')}` : `⬇ ${tr('Relegated last week', 'Letzte Woche abgestiegen')}`}</p>` : ''}
+        ${user ? `<div class="lb-ladder">${LEAGUES.map(([i, nm], k) => `<span class="${k === league ? 'on' : k < league ? 'past' : ''}" title="${nm}">${i}</span>`).join('')}</div>` : ''}
+      </div>
+    </div>
+    ${user ? `<div class="seg lb-tabs"><button data-h="#/leaderboard" class="${all ? '' : 'on'}">${tr('My league', 'Meine Liga')}</button><button data-h="#/leaderboard/all" class="${all ? 'on' : ''}">${tr('Everyone', 'Alle')}</button></div>` : ''}
+    ${!user ? `<div class="callout"><span class="ci">☁️</span><div><p>${tr('<a href="#/account">Log in</a> to join the leagues.', '<a href="#/account">Melde dich an</a>, um in den Ligen mitzumachen.')}</p></div></div>`
+      : !st.public ? `<div class="callout"><span class="ci">🙈</span><div><p>${tr('You are invisible. Join to show your display name and this week’s XP to others.', 'Du bist unsichtbar. Mach mit, damit andere deinen Anzeigenamen und deine Wochen-XP sehen.')}</p><button class="btn small" id="lb-join">${tr('Join the leaderboard', 'Mitmachen')}</button></div></div>` : ''}
+    ${n ? `<ol class="lb-list">${rows.map((r, i) => `<li class="${r === mine ? 'me' : ''} ${!showAll && i < up ? 'zone-up' : !showAll && i >= n - down ? 'zone-down' : ''}"><span class="lb-rank">${i + 1}</span>${ava(r)}<span class="lb-name">${esc(r.display_name)}</span>${showAll ? `<span title="${LEAGUES[r.league][1]}">${LEAGUES[r.league][0]}</span>` : ''}<b class="mono">${r.week_xp} XP</b></li>`).join('')}</ol>
+      ${showAll ? '' : `<p class="lb-legend"><span class="zone-up">▲ ${tr('moves up', 'steigt auf')}</span>${down ? `<span class="zone-down">▼ ${tr('moves down', 'steigt ab')}</span>` : ''}</p>`}`
+      : `<p style="color:var(--muted);margin-top:24px">${tr('Nobody has earned XP here this week yet. Be the first!', 'Diese Woche hat hier noch niemand XP gesammelt. Fang du an!')} <a href="#/practice">⚡ ${tr('Quick practice', 'Schnelltraining')}</a></p>`}`;
+  $$('[data-h]', box).forEach((b) => (b.onclick = () => (location.hash = b.dataset.h)));
+  $('#lb-join', box)?.addEventListener('click', async () => { st.public = true; store.save(); await acct.push(); leaderboard(app, all); });
+}
+
 export function notFound(app) {
   app.innerHTML = `<div class="wrap" style="padding:120px 0;text-align:center"><div style="font:800 6rem var(--font-display);color:var(--orange)">404</div><h2>${tr('Destination host unreachable', 'Zielhost nicht erreichbar')}</h2><p>${tr('ICMP type 3 — this route doesn’t exist.', 'ICMP Typ 3 – diese Route gibt es nicht.')}</p><a class="btn" href="#/">${tr('Back to the default route', 'Zurück zur Default-Route')}</a></div>`;
 }
@@ -829,7 +873,8 @@ export function profile(app) {
     <h2 style="margin-top:48px">${tr('Settings', 'Einstellungen')}</h2>
     <div class="card" style="display:flex;flex-direction:column;gap:16px;max-width:560px">
       <div class="field"><label>${tr('Daily goal', 'Tagesziel')}</label><div class="seg" id="pf-goal">${GOALS.map((g) => `<button data-g="${g}" class="${st.goal === g ? 'on' : ''}">${g} XP</button>`).join('')}</div></div>
-      <div class="field"><label for="pf-name">${tr('Display name (also on your certificate)', 'Anzeigename (auch auf dem Zertifikat)')}</label><input class="input" id="pf-name" maxlength="60" value="${esc(st.name || '')}" placeholder="${esc(acct.displayName())}"></div>
+      ${user ? `<div class="field"><label>${tr('Leaderboard', 'Bestenliste')}</label><div class="seg" id="pf-public"><button data-p="0" class="${st.public ? '' : 'on'}">🙈 ${tr('Invisible', 'Unsichtbar')}</button><button data-p="1" class="${st.public ? 'on' : ''}">🏆 ${tr('Show me', 'Mitmachen')}</button></div></div>` : ''}
+      <div class="field"><label for="pf-name">${tr('Display name (on your certificate and, if you join, the leaderboard)', 'Anzeigename (auf dem Zertifikat und, wenn du mitmachst, in der Bestenliste)')}</label><input class="input" id="pf-name" maxlength="60" value="${esc(st.name || '')}" placeholder="${esc(acct.displayName())}"></div>
       ${pwa.installed() ? '' : pwa.canPrompt() ? `<div class="field"><label>${tr('App', 'App')}</label><button class="btn" id="pf-install" style="align-self:flex-start">📲 ${tr('Install PacketCraft as an app', 'PacketCraft als App installieren')}</button></div>` : pwa.isIOS() ? `<div class="field"><label>${tr('App', 'App')}</label><p style="margin:0;color:var(--text-dim)">📲 ${tr('In Safari tap <b>Share</b> → <b>Add to Home Screen</b> to use PacketCraft like an app, also offline.', 'Tippe in Safari auf <b>Teilen</b> → <b>Zum Home-Bildschirm</b>, um PacketCraft wie eine App zu nutzen – auch offline.')}</p></div>` : ''}
       <div class="btn-row">
         ${user ? `<button class="btn ghost" id="pf-out">${tr('Log out', 'Abmelden')}</button>` : ''}
@@ -842,6 +887,7 @@ export function profile(app) {
   const name = $('#pf-name', app);
   name.addEventListener('change', () => { st.name = name.value.trim().slice(0, 60); store.save(); toast(tr('Name saved', 'Name gespeichert')); profile(app); });
   $('#pf-out', app)?.addEventListener('click', () => acct.logout());
+  $$('#pf-public button', app).forEach((b) => (b.onclick = () => { st.public = b.dataset.p === '1'; store.save(); profile(app); }));
   $$('#pf-goal button', app).forEach((b) => (b.onclick = () => { st.goal = +b.dataset.g; store.save(); profile(app); }));
   $('#pf-install', app)?.addEventListener('click', async () => { if (await pwa.promptInstall()) toast(tr('Installed!', 'Installiert!'), 'xp'); profile(app); });
   $('#pf-export', app).addEventListener('click', () => {

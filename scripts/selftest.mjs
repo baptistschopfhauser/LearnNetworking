@@ -85,7 +85,7 @@ for (const [t] of GLOSSARY_EN) assert.ok(GLOSSARY_DE[t], `glossary term without 
 for (const k of Object.keys(GLOSSARY_DE)) assert.ok(GLOSSARY_EN.some(([t]) => t === k), `German glossary key without English term: ${k}`);
 console.log(`selftest: glossary ok (${GLOSSARY_EN.length} terms)`);
 
-import { dayStreak, dayKey } from '../site/src/core.js';
+import { dayStreak, dayKey, weekStart, weekXP } from '../site/src/core.js';
 {
   const now = new Date(2026, 2, 30, 12).getTime(); // the day after the EU switch to summer time
   const ago = (k) => dayKey(new Date(2026, 2, 30 - k, 12));
@@ -94,6 +94,13 @@ import { dayStreak, dayKey } from '../site/src/core.js';
   assert.equal(dayStreak({ [ago(1)]: 30, [ago(2)]: 30 }, 30, now), 2); // today not done yet: streak still alive
   assert.equal(dayStreak({ [ago(0)]: 10, [ago(1)]: 30 }, 30, now), 1); // today below the threshold doesn't count yet
   assert.equal(dayStreak({ [ago(0)]: 2, [ago(1)]: 45 }, undefined, now), 2); // default: any XP keeps the streak
+  // weeks run Monday..Sunday: 2026-03-30 is a Monday, 2026-03-29 a Sunday
+  assert.equal(weekStart(now), '2026-03-30');
+  assert.equal(weekStart(new Date(2026, 2, 29, 23).getTime()), '2026-03-23');
+  assert.equal(weekStart(new Date(2026, 3, 5, 12).getTime()), '2026-03-30');
+  const days = { '2026-03-29': 100, '2026-03-30': 5, '2026-04-01': 7, '2026-04-05': 3, '2026-04-06': 50 };
+  assert.equal(weekXP(days, new Date(2026, 3, 5, 12).getTime()), 15); // Mon+Wed+Sun, not the Sunday before or the Monday after
+  assert.equal(weekXP(days, now), 5);
   assert.equal(dayStreak({ [ago(2)]: 30 }, 30, now), 0); // missed yesterday: streak lost
   console.log('selftest: daily streak ok');
 }

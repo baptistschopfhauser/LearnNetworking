@@ -36,7 +36,7 @@ Bestehende Bausteine, die wiederverwendet werden:
 - Optional später: Serien-Erinnerung per Push (braucht Server-Komponente → Phase 7).
 - Prüfen: Build-Größen vergleichen, Lighthouse-PWA-Check mit vorinstalliertem Chromium, Offline-Reload in Playwright.
 
-## Phase 4 – Bestenliste & Ligen
+## Phase 4 – Bestenliste & Ligen ✅
 - Supabase: Tabelle `profiles` (user_id, display_name, avatar_url, public bool, week_xp, week_start, league) mit RLS: lesen nur `public = true`, schreiben nur eigene Zeile. SQL in `supabase/schema.sql` ergänzen (Nutzer führt aus).
 - Client: beim Sync `week_xp` aus `st.days` (aktuelle Woche) mitschreiben.
 - `#/leaderboard`: Top 30 der Woche, eigene Position, Opt-in-Schalter im Profil („In der Bestenliste zeigen“).

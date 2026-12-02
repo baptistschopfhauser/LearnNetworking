@@ -1,5 +1,5 @@
 // Optional user accounts via Supabase: each signed-in user gets their own progress, synced to the cloud.
-import { store, toast, esc, PROGRESS_VERSION } from './core.js';
+import { store, toast, esc, PROGRESS_VERSION, weekStart, weekXP } from './core.js';
 import { tr } from './i18n.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, GOOGLE_LOGIN } from './config.js';
 
@@ -36,13 +36,47 @@ function setUser(u) {
   document.getElementById('xp-ava').innerHTML = u ? avatar() : '';
 }
 
-async function push() {
+/** Leaderboard row. Without a chosen name others see "Player 1a2b", never a part of the e-mail address. */
+function profileRow() {
+  const st = store.get(), url = meta().avatar_url || meta().picture || '';
+  return {
+    user_id: user.id,
+    display_name: (st.name || meta().full_name || meta().name || `${tr('Player', 'Spieler')} ${user.id.slice(0, 4)}`).slice(0, 60),
+    avatar_url: url.startsWith('https://lh3.googleusercontent.com/') ? url : null,
+    public: !!st.public,
+    week_xp: Math.min(20000, weekXP(st.days)),
+    week_start: weekStart(),
+    updated_at: new Date().toISOString(),
+  };
+}
+
+export async function push() {
   clearTimeout(timer);
   if (!user) return;
   syncState = 'saving';
-  const { error } = await sb.from('progress').upsert({ user_id: user.id, data: store.get(), updated_at: new Date().toISOString() });
+  const [{ error }, prof] = await Promise.all([
+    sb.from('progress').upsert({ user_id: user.id, data: store.get(), updated_at: new Date().toISOString() }),
+    sb.from('profiles').upsert(profileRow()),
+  ]);
   syncState = error ? 'error' : 'saved';
   if (error) console.error('progress sync failed', error);
+  if (prof.error) console.warn('leaderboard sync failed (did you run the Phase 4 part of supabase/schema.sql?)', prof.error.message);
+}
+
+/** This week's public players, best first; `league` null = everyone. */
+export async function board(league) {
+  await connect();
+  let q = sb.from('profiles').select('user_id,display_name,avatar_url,week_xp,league').eq('public', true).eq('week_start', weekStart()).order('week_xp', { ascending: false }).limit(50);
+  if (league != null) q = q.eq('league', league);
+  q = q.gt('week_xp', 0); // same rule as rotate_leagues(): only players who learned this week
+  const { data, error } = await q;
+  return { rows: data || [], error };
+}
+/** The signed-in user's league and last week's result, or null. */
+export async function myLeague() {
+  if (!user) return null;
+  const { data } = await sb.from('profiles').select('league,last_result').eq('user_id', user.id).maybeSingle();
+  return data;
 }
 
 async function pull() {
