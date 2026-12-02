@@ -4,7 +4,7 @@ import { tr } from './i18n.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, GOOGLE_LOGIN } from './config.js';
 
 export const enabled = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
-let sb = null, user = null, timer = null, applying = false;
+let sb = null, user = null, timer = null, applying = false, recovering = false;
 export let syncState = 'idle'; // idle | saving | saved | error
 
 const rerender = () => window.dispatchEvent(new HashChangeEvent('hashchange'));
@@ -20,6 +20,14 @@ export function avatar(cls = '') {
   return `<span class="ava ${cls}">${user ? esc(displayName()[0].toUpperCase()) : '👤'}</span>`;
 }
 export async function logout() { await push(); await sb.auth.signOut(); }
+/** Deletes the auth user (progress row goes with it via on delete cascade). Returns an error message or null. */
+export async function deleteAccount() {
+  clearTimeout(timer);
+  const { error } = await sb.rpc('delete_my_account');
+  if (error) return error.message;
+  await sb.auth.signOut({ scope: 'local' }); // the server-side user is gone, just drop the session here
+  return null;
+}
 
 function setUser(u) {
   user = u;
@@ -58,7 +66,8 @@ export async function init() {
   sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { flowType: 'pkce' } });
   store.onSave(() => { if (user && !applying) { clearTimeout(timer); timer = setTimeout(push, 1500); } });
   addEventListener('visibilitychange', () => { if (document.hidden && timer) push(); });
-  sb.auth.onAuthStateChange((_event, session) => {
+  sb.auth.onAuthStateChange((event, session) => {
+    if (event === 'PASSWORD_RECOVERY') { recovering = true; location.hash = '#/account'; }
     const u = session?.user || null;
     if (u?.id === user?.id) return; // token refresh etc.
     const wasIn = !!user;
@@ -80,6 +89,24 @@ export function page(app, footer) {
     app.innerHTML = wrap(`<h1>${tr('Accounts are off', 'Konten sind aus')}</h1><p style="color:var(--muted)">${tr('This copy of PacketCraft has no Supabase project configured, so progress is saved in this browser only.', 'Für diese PacketCraft-Version ist kein Supabase-Projekt eingerichtet, daher wird der Fortschritt nur in diesem Browser gespeichert.')}</p>`);
     return;
   }
+  if (recovering && user) {
+    app.innerHTML = wrap(`<h1>${tr('Set a new password', 'Neues Passwort festlegen')}</h1>
+      <form id="acct-new" style="display:flex;flex-direction:column;gap:14px;margin-top:20px">
+        <div class="field"><label for="acct-npw">${tr('New password', 'Neues Passwort')}</label><input class="input" id="acct-npw" type="password" autocomplete="new-password" minlength="6" required></div>
+        <button class="btn">${tr('Save password', 'Passwort speichern')}</button>
+        <p id="acct-msg" role="status" style="min-height:1.5em;color:var(--muted)"></p>
+      </form>`);
+    const form = app.querySelector('#acct-new');
+    form.onsubmit = async (ev) => {
+      ev.preventDefault();
+      const { error } = await sb.auth.updateUser({ password: form.querySelector('#acct-npw').value });
+      if (error) { form.querySelector('#acct-msg').textContent = '⚠ ' + error.message; return; }
+      recovering = false;
+      toast(tr('Password changed', 'Passwort geändert'), 'xp');
+      location.hash = '#/profile';
+    };
+    return;
+  }
   if (user) { location.replace('#/profile'); return; }
   app.innerHTML = wrap(`<h1>${tr('Log in', 'Anmelden')}</h1>
     <p style="color:var(--muted)">${tr('Create a free account to keep your XP, lessons and flashcards on every device. What you did as a guest is kept on your first login.', 'Erstelle ein kostenloses Konto, damit XP, Lektionen und Karteikarten auf jedem Gerät verfügbar sind. Was du als Gast geschafft hast, wird bei der ersten Anmeldung übernommen.')}</p>
@@ -90,11 +117,19 @@ export function page(app, footer) {
       <div class="field"><label for="acct-pw">${tr('Password', 'Passwort')}</label><input class="input" id="acct-pw" type="password" autocomplete="current-password" minlength="6" required></div>
       <div class="btn-row"><button class="btn" value="in">${tr('Log in', 'Anmelden')}</button><button class="btn ghost" value="up">${tr('Create account', 'Konto erstellen')}</button></div>
       <p id="acct-msg" role="status" style="min-height:1.5em;color:var(--muted)"></p>
+      <button type="button" class="linkish" id="acct-forgot">${tr('Forgot your password?', 'Passwort vergessen?')}</button>
     </form>`);
   const form = app.querySelector('#acct-form'), msg = app.querySelector('#acct-msg');
   app.querySelector('#acct-google').onclick = async () => {
     const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
     if (error) msg.textContent = '⚠ ' + error.message;
+  };
+  app.querySelector('#acct-forgot').onclick = async () => {
+    const field = form.querySelector('#acct-email'), email = field.value.trim();
+    if (!email || !field.checkValidity()) { msg.textContent = tr('Enter your e-mail above first.', 'Gib zuerst oben deine E-Mail ein.'); return; }
+    msg.textContent = '…';
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+    msg.textContent = error ? '⚠ ' + error.message : tr('If an account exists for this address, a reset link is on its way. Open it in this browser.', 'Falls es ein Konto zu dieser Adresse gibt, ist ein Link unterwegs. Öffne ihn in diesem Browser.');
   };
   form.onsubmit = async (e) => {
     e.preventDefault();

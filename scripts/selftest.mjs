@@ -94,7 +94,7 @@ import { dayStreak, dayKey } from '../site/src/core.js';
   console.log('selftest: daily streak ok');
 }
 
-import { exercisesFor, checkTyped, EXERCISE_COUNT } from '../site/src/exercises.js';
+import { exercisesFor, checkTyped, checkAnswer, EXERCISE_COUNT } from '../site/src/exercises.js';
 import { MODULES_EN as MODS } from '../site/src/data/modules.en.js';
 {
   const ids = MODS.map((m) => m.id);
@@ -121,5 +121,11 @@ import { MODULES_EN as MODS } from '../site/src/data/modules.en.js';
   assert.ok(checkTyped({ kind: 'type', mod: 'subnetting', right: '10.1.2.0' }, '010.1.2.0'));
   assert.ok(!checkTyped({ kind: 'type', mod: 'subnetting', right: '10.1.2.0' }, '10.1.2.1'));
   assert.ok(!checkTyped({ kind: 'type', mod: 'subnetting', right: '62' }, '62 hosts'));
+  // exam grading
+  const m = { kind: 'match', pairs: [['a', '1'], ['b', '2']] }, o = { kind: 'order', steps: ['x', 'y', 'z'] };
+  assert.ok(checkAnswer(m, [0, 1]) && !checkAnswer(m, [1, 0]) && !checkAnswer(m, [0]) && !checkAnswer(m, null));
+  assert.ok(checkAnswer(o, [0, 1, 2]) && !checkAnswer(o, [0, 2, 1]) && !checkAnswer(o, [0, 1]));
+  assert.ok(checkAnswer({ kind: 'choice', right: 80 }, '80') && !checkAnswer({ kind: 'choice', right: 80 }, '443'));
+  assert.ok(checkAnswer({ kind: 'type', mod: 'subnetting', right: '62' }, ' 62 ') && !checkAnswer({ kind: 'type', mod: 'subnetting', right: '62' }, undefined));
   console.log(`selftest: exercises ok (${EXERCISE_COUNT} generators)`);
 }

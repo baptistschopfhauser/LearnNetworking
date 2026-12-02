@@ -24,7 +24,7 @@ Bestehende Bausteine, die wiederverwendet werden:
 - `practice()` rendert je nach `kind`; Mischung ~60 % Auswahl, 40 % neue Typen.
 - Prüfen: selftest-Asserts für Generatoren; Playwright-Durchlauf einer Trainingsrunde (Desktop + Handy).
 
-## Phase 2 – Prüfungsmodus + Konto-Komfort
+## Phase 2 – Prüfungsmodus + Konto-Komfort ✅
 - `#/exam`: 40 Fragen gemischt (alle Typen), 45-min-Timer, kein Sofort-Feedback, am Ende Auswertung pro Abschnitt (Balken) + „Das solltest du wiederholen“ mit Links; Ergebnis in `st.exams` (Verlauf im Profil).
 - Konto: „Passwort vergessen“ (`sb.auth.resetPasswordForEmail` + Event `PASSWORD_RECOVERY` → neues Passwort setzen), Fortschritt als JSON exportieren, Konto löschen (Supabase RPC/Edge Function, die `auth.users`-Zeile entfernt – progress fällt per `on delete cascade`).
 - Prüfen: Recovery-Flow mit gemocktem Supabase (wie bisherige Playwright-Tests), Export-Datei lesen.
