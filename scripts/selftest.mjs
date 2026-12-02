@@ -80,3 +80,46 @@ import { GLOSSARY_DE } from '../site/src/data/glossary.de.js';
 for (const [t] of GLOSSARY_EN) assert.ok(GLOSSARY_DE[t], `glossary term without German: ${t}`);
 for (const k of Object.keys(GLOSSARY_DE)) assert.ok(GLOSSARY_EN.some(([t]) => t === k), `German glossary key without English term: ${k}`);
 console.log(`selftest: glossary ok (${GLOSSARY_EN.length} terms)`);
+
+import { dayStreak, dayKey } from '../site/src/core.js';
+{
+  const now = new Date(2026, 2, 30, 12).getTime(); // the day after the EU switch to summer time
+  const ago = (k) => dayKey(new Date(2026, 2, 30 - k, 12));
+  assert.equal(dayStreak({}, 30, now), 0);
+  assert.equal(dayStreak({ [ago(0)]: 30, [ago(1)]: 40, [ago(2)]: 30, [ago(4)]: 99 }, 30, now), 3); // gap on day 3 ends it
+  assert.equal(dayStreak({ [ago(1)]: 30, [ago(2)]: 30 }, 30, now), 2); // today not done yet: streak still alive
+  assert.equal(dayStreak({ [ago(0)]: 10, [ago(1)]: 30 }, 30, now), 1); // today below the threshold doesn't count yet
+  assert.equal(dayStreak({ [ago(0)]: 2, [ago(1)]: 45 }, undefined, now), 2); // default: any XP keeps the streak
+  assert.equal(dayStreak({ [ago(2)]: 30 }, 30, now), 0); // missed yesterday: streak lost
+  console.log('selftest: daily streak ok');
+}
+
+import { exercisesFor, checkTyped, EXERCISE_COUNT } from '../site/src/exercises.js';
+import { MODULES_EN as MODS } from '../site/src/data/modules.en.js';
+{
+  const ids = MODS.map((m) => m.id);
+  for (let round = 0; round < 200; round++) {
+    for (const ex of exercisesFor(ids, EXERCISE_COUNT)) {
+      assert.ok(ids.includes(ex.mod), `exercise for unknown lesson ${ex.mod}`);
+      assert.ok(ex.q && ex.why, 'exercise needs a question and an explanation');
+      if (ex.kind === 'type') {
+        assert.ok(checkTyped(ex, ex.right), `own answer must pass: ${ex.q}`);
+        assert.ok(checkTyped(ex, `  ${ex.right.toUpperCase()} `), 'case and spaces are ignored');
+        assert.ok(!checkTyped(ex, ex.right + '1'), 'wrong answer must fail');
+        if (ex.mod === 'ipv6') { assert.equal(compress6(expand6(ex.right)), ex.right); assert.ok(!checkTyped(ex, ex.q.match(/\S*:\S*/)[0])); } // long form is not accepted
+      } else if (ex.kind === 'match') {
+        assert.equal(ex.pairs.length, 4);
+        assert.equal(new Set(ex.pairs.map(([, r]) => r)).size, 4, 'right side must be unambiguous');
+      } else {
+        assert.equal(ex.kind, 'order');
+        assert.equal(new Set(ex.steps).size, ex.steps.length, 'steps must be distinct');
+      }
+    }
+  }
+  assert.deepEqual(exercisesFor(['wifi'], 5), []); // lessons without exercises get none
+  // network address: any host in the subnet is wrong, leading zeros are fine
+  assert.ok(checkTyped({ kind: 'type', mod: 'subnetting', right: '10.1.2.0' }, '010.1.2.0'));
+  assert.ok(!checkTyped({ kind: 'type', mod: 'subnetting', right: '10.1.2.0' }, '10.1.2.1'));
+  assert.ok(!checkTyped({ kind: 'type', mod: 'subnetting', right: '62' }, '62 hosts'));
+  console.log(`selftest: exercises ok (${EXERCISE_COUNT} generators)`);
+}

@@ -411,7 +411,7 @@ export function mountRunner(shell) {
     sfx.play('bad');
     overlay.innerHTML = `<div class="panel"><span class="tag orange">${tr('packet dropped', 'Paket verworfen')}</span><h2 style="margin-top:14px">${esc(reason.split(' – ')[0].split(' — ')[0])}</h2><div class="big-score" style="color:var(--orange)">${score}</div><p>${esc(reason)}</p><p style="font-size:.9rem">${tr('TTL exists so misrouted packets can’t loop forever. Every hop costs 1; each wrong choice costs another.', 'Die TTL verhindert, dass fehlgeleitete Pakete ewig kreisen. Jeder Hop kostet 1, jede falsche Wahl noch einen.')}</p><div class="btn-row"><button class="btn" id="r-retry">${tr(`Retry level ${L}`, `Level ${L} wiederholen`)}</button><button class="btn ghost" id="r-restart">${tr('Restart from level 1', 'Neu ab Level 1')}</button></div></div>`;
     overlay.style.display = 'grid';
-    $('#r-retry', overlay).onclick = () => startLevel();
+    $('#r-retry', overlay).onclick = () => { score = Math.max(0, score - levelScore); startLevel(); };
     $('#r-restart', overlay).onclick = () => { L = 1; score = 0; startLevel(); };
   }
 
@@ -487,8 +487,8 @@ export function mountRunner(shell) {
       const a = lvl.routers[lo.l.a].pos, b = lvl.routers[lo.l.b].pos;
       const k = (t * lo.speed + lo.off) % 1;
       lo.dot.position.lerpVectors(a, b, k);
-      const active = state === 'choose' && (lo.l.a === cur || lo.l.b === cur);
-      lo.line.material.color.setHex(active ? 0xff7a45 : 0x3a4a80);
+      const active = state === 'choose' && !lo.l.cut && (lo.l.a === cur || lo.l.b === cur);
+      lo.line.material.color.setHex(lo.l.cut ? 0xff5470 : active ? 0xff7a45 : 0x3a4a80);
     });
     // camera
     camTarget.lerp(packet.position, 0.06);
