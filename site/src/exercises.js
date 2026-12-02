@@ -45,6 +45,15 @@ export function checkTyped(ex, input) {
   return n !== null && intToIp(n) === ex.right;
 }
 
+/** Is an answer right (exam mode, graded at the end)? choice/type: the text; match: the right-item index picked for each left item; order: original step indices in the chosen order. */
+export function checkAnswer(q, ans) {
+  if (ans == null) return false;
+  if (q.kind === 'type') return checkTyped(q, ans);
+  if (q.kind === 'match') return ans.length === q.pairs.length && ans.every((r, i) => r === i);
+  if (q.kind === 'order') return ans.length === q.steps.length && ans.every((s, k) => s === k);
+  return ans === String(q.right);
+}
+
 /* ---------------- match pairs ---------------- */
 const PORTS = [['HTTP', '80'], ['HTTPS', '443'], ['SSH', '22'], ['DNS', '53'], ['SMTP', '25'], ['RDP', '3389'], ['DHCP (server)', '67'], ['NTP', '123'], ['IMAPS', '993'], ['Telnet', '23']];
 function matchPorts() {

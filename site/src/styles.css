@@ -690,3 +690,23 @@ body:has(.game-shell) #toast-root { top: calc(var(--topbar-h) + 84px); bottom: a
 .chip.right { border-color: var(--mint); color: var(--mint); }
 .chip.wrong { border-color: var(--danger); color: var(--danger); }
 .chip:disabled { cursor: default; }
+
+/* ---------- exam ---------- */
+.exam-rules { color: var(--text-dim); line-height: 1.8; margin: 6px 0 22px; padding-left: 20px; }
+.exam-top { display: flex; align-items: center; gap: 14px; justify-content: space-between; color: var(--muted); font-size: .85rem; }
+.exam-top b { color: var(--text); }
+#ex-time.low { color: var(--danger); }
+.exam-match { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+.exam-match label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 12px; align-items: center; }
+.exam-sections { display: flex; flex-direction: column; gap: 12px; }
+.exam-sections > div { display: grid; grid-template-columns: minmax(90px, 160px) 1fr auto; gap: 12px; align-items: center; }
+.exam-weak { display: flex; flex-wrap: wrap; gap: 10px; }
+.exam-weak .chip { text-decoration: none; }
+.exam-wrong summary { cursor: pointer; font-weight: 600; }
+.exam-miss { display: flex; flex-direction: column; gap: 4px; padding: 14px 0; border-top: 1px solid var(--line); }
+.exam-miss:first-of-type { margin-top: 12px; }
+.exam-hist { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.exam-hist > div { display: flex; gap: 14px; align-items: baseline; }
+.exam-hist > div span { min-width: 90px; color: var(--text-dim); }
+.linkish { background: none; border: 0; padding: 0; color: var(--mint); font: inherit; cursor: pointer; align-self: flex-start; text-decoration: underline; }
+@media (max-width: 560px) { .exam-match label { grid-template-columns: 1fr; gap: 4px; } }

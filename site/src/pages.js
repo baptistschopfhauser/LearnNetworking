@@ -7,7 +7,7 @@ import * as srs from './srs.js';
 import { sfx } from './sfx.js';
 import { mountWidgets, WIDGETS } from './widgets/index.js';
 import * as acct from './account.js';
-import { exercisesFor, checkTyped } from './exercises.js';
+import { exercisesFor, checkTyped, checkAnswer, EXERCISE_COUNT } from './exercises.js';
 
 
 const footer = () => `<footer class="footer"><div class="wrap"><div><b style="color:var(--text);font-family:var(--font-display)">Packet<span style="color:var(--mint)">Craft</span></b> — ${tr('learn networking by poking at it.', 'Netzwerke lernen durch Ausprobieren.')}</div><div>${acct.currentUser() ? tr('Progress is saved to your account', 'Fortschritt wird in deinem Konto gespeichert') : acct.enabled ? `${tr('Progress is saved in your browser', 'Fortschritt wird in deinem Browser gespeichert')} · <a href="#/account">${tr('log in to sync', 'anmelden zum Synchronisieren')}</a>` : tr('Progress is saved in your browser', 'Fortschritt wird in deinem Browser gespeichert')} · <a href="#/profile">${tr('profile & settings', 'Profil & Einstellungen')}</a></div></div></footer>`;
@@ -472,6 +472,7 @@ export function train(app) {
       ${tile('#/practice', '⚡', tr('Quick practice', 'Schnelltraining'), tr('10 questions, 3 lives. Your weak spots come first, mistakes come back.', '10 Fragen, 3 Leben. Deine Schwächen zuerst, Fehler kommen wieder.'))}
       ${tile('#/review', '🗂', tr('Flashcards', 'Karteikarten'), tr('Spaced repetition: every mistake from quizzes and games ends up here.', 'Verteiltes Wiederholen: Jeder Fehler aus Quiz und Spielen landet hier.'), due ? `<span class="tag orange">${due} ${tr('due now', 'jetzt fällig')}</span>` : `<span class="tag mint">${tr('all caught up', 'alles erledigt')}</span>`)}
       ${tile('#/challenge', '⏱', 'Challenge', tr('12 questions against the clock. Streaks multiply your score.', '12 Fragen gegen die Uhr. Serien vervielfachen die Punkte.'), store.best('challenge') ? `<span class="tag violet">${tr('best', 'Rekord')} ${store.best('challenge')}</span>` : '')}
+      ${tile('#/exam', '🎓', tr('Final exam', 'Abschlussprüfung'), tr(`${EXAM_N} questions from every lesson in ${EXAM_MIN} minutes. Results only at the end.`, `${EXAM_N} Fragen aus allen Lektionen in ${EXAM_MIN} Minuten. Ergebnis erst am Ende.`), store.get().exams.length ? `<span class="tag ${has('exam-pass') ? 'mint' : 'orange'}">${tr('best', 'Bestes')} ${Math.max(...store.get().exams.map((x) => pct(x.score, x.total)))} %</span>` : '')}
     </div>
     <h2 style="margin-top:44px">${tr('Checkpoints', 'Abschnittstests')}</h2>
     <div class="grid train-grid">${LEVELS.map((lv) => tile(`#/practice/${lv.id}`, store.get().awarded[`checkpoint-${lv.id}`] ? '🏆' : '🎯', lv.name, lv.blurb)).join('')}</div>
@@ -574,7 +575,7 @@ export function practice(app, track) {
     };
     draw();
   }
-  const solution = () => ({ match: () => cur.pairs.map(([l, r]) => `${l} → ${r}`).join(' · '), order: () => cur.steps.join(' → ') }[cur.kind]?.() ?? String(cur.right));
+  const solution = () => solutionOf(cur);
   function result(ok) {
     if (state !== 'q') return;
     state = 'a';
@@ -620,6 +621,126 @@ export function practice(app, track) {
   show();
 }
 
+const solutionOf = (q) => ({ match: () => q.pairs.map(([l, r]) => `${l} → ${r}`).join(' · '), order: () => q.steps.join(' → ') }[q.kind]?.() ?? String(q.right));
+
+/* ======================================================================
+   EXAM — 40 mixed questions from every lesson, 45 minutes, graded at the end
+   ====================================================================== */
+const EXAM_N = 40, EXAM_MIN = 45, EXAM_PASS = 0.7;
+const pct = (a, b) => Math.round((a / b) * 100);
+export function exam(app) {
+  const exercises = exercisesFor(MODULES.map((m) => m.id), EXERCISE_COUNT).map((e) => ({ ...e, mod: moduleById(e.mod) }));
+  const choice = shuffle(MODULES.flatMap((m) => m.quiz.map((q, qi) => ({ q: q.q, a: shuffle(q.a), right: q.a[q.c], why: q.why, mod: m, card: `q:${m.id}:${qi}`, kind: 'choice' }))));
+  const qs = shuffle([...choice.slice(0, EXAM_N - exercises.length), ...exercises]);
+  const answers = [], past = store.get().exams;
+  let i = 0, started = 0, timer = 0, ans = null;
+
+  app.innerHTML = `<div class="wrap page-enter" style="padding-top:40px;padding-bottom:80px;max-width:780px">
+    <div class="eyebrow">🎓 ${tr('Exam', 'Prüfung')}</div>
+    <div id="ex"></div>
+  </div>${footer()}`;
+  const box = $('#ex', app);
+  onCleanup(() => clearInterval(timer));
+  const best = past.length ? Math.max(...past.map((e) => pct(e.score, e.total))) : 0;
+  box.innerHTML = `<h1 style="font-size:clamp(2.2rem,5vw,3.4rem)">${tr('Final exam', 'Abschlussprüfung')}</h1>
+    <p class="lead">${tr(`${qs.length} questions from every lesson, ${EXAM_MIN} minutes. You only see what was right at the end, like a real exam.`, `${qs.length} Fragen aus allen Lektionen, ${EXAM_MIN} Minuten. Was richtig war, siehst du erst am Ende – wie in einer echten Prüfung.`)}</p>
+    <ul class="exam-rules">
+      <li>${tr(`Pass with ${EXAM_PASS * 100} % or more.`, `Bestanden ab ${EXAM_PASS * 100} %.`)}</li>
+      <li>${tr('No going back: answer, or skip with “Next”.', 'Kein Zurück: antworten oder mit „Weiter“ überspringen.')}</li>
+      <li>${tr('Leaving this page ends the exam without a result.', 'Wer die Seite verlässt, bricht die Prüfung ohne Ergebnis ab.')}</li>
+      <li>${tr('Mistakes go to your flashcards.', 'Fehler landen in deinen Karteikarten.')}</li>
+    </ul>
+    ${best ? `<p>${tr('Your best', 'Dein bestes Ergebnis')}: <b style="color:var(--mint)">${best} %</b></p>` : ''}
+    <button class="btn" id="ex-go">${tr('Start exam', 'Prüfung starten')}</button>`;
+  $('#ex-go', box).onclick = () => {
+    started = Date.now();
+    timer = setInterval(tick, 1000);
+    show();
+  };
+
+  function tick() {
+    const left = Math.max(0, EXAM_MIN * 60 - Math.floor((Date.now() - started) / 1000));
+    const t = $('#ex-time', box);
+    if (t) { t.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; t.classList.toggle('low', left < 300); }
+    if (!left) finish();
+  }
+  function show() {
+    const q = qs[i];
+    ans = null;
+    box.innerHTML = `<div class="exam-top mono"><span>${tr('QUESTION', 'FRAGE')} ${i + 1}/${qs.length}</span><span>⏱ <b id="ex-time"></b></span><button class="btn small ghost" id="ex-end">${tr('Hand in', 'Abgeben')}</button></div>
+      <div class="progress-bar" style="margin:10px 0 24px"><div style="width:${(i / qs.length) * 100}%"></div></div>
+      <small class="mono" style="color:var(--muted)">${q.mod.icon} ${esc(q.mod.title)}</small>
+      <div class="challenge-q" style="margin-top:10px">${esc(q.q)}</div>
+      <div id="ex-body"></div>
+      <div class="btn-row" style="margin-top:22px"><button class="btn" id="ex-next">${i < qs.length - 1 ? tr('Next →', 'Weiter →') : tr('Hand in', 'Abgeben')}</button></div>`;
+    tick();
+    const el = $('#ex-body', box);
+    if (q.kind === 'choice') {
+      el.innerHTML = `<div class="quiz-opts">${q.a.map((a) => `<button class="quiz-opt" data-a="${esc(a)}">${esc(a)}</button>`).join('')}</div>`;
+      $$('.quiz-opt', el).forEach((b) => (b.onclick = () => { $$('.quiz-opt', el).forEach((x) => x.classList.toggle('sel', x === b)); ans = b.dataset.a; }));
+    } else if (q.kind === 'type') {
+      el.innerHTML = `<form class="pr-type"><input class="input" id="ex-in" placeholder="${esc(q.hint || '')}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="${tr('Your answer', 'Deine Antwort')}"></form>`;
+      const input = $('#ex-in', el);
+      input.oninput = () => (ans = input.value.trim() || null);
+      $('form', el).onsubmit = (e) => { e.preventDefault(); next(); };
+      input.focus({ preventScroll: true });
+    } else if (q.kind === 'match') {
+      // one dropdown per left item; the answer is the picked right-item index for each
+      const rights = shuffle(q.pairs.map(([, r], k) => [r, k]));
+      el.innerHTML = `<div class="exam-match">${q.pairs.map(([l], k) => `<label><span>${esc(l)}</span><select class="input" data-k="${k}"><option value="">—</option>${rights.map(([r, ri]) => `<option value="${ri}">${esc(r)}</option>`).join('')}</select></label>`).join('')}</div>`;
+      const sels = $$('select', el);
+      sels.forEach((s) => (s.onchange = () => { const v = sels.map((x) => x.value); ans = v.includes('') ? null : v.map(Number); }));
+    } else {
+      let pool = shuffle(q.steps.map((t, k) => ({ t, k })));
+      if (pool.every((x, k) => x.k === k)) pool.reverse();
+      const line = [];
+      const draw = () => {
+        el.innerHTML = `<div class="pr-line">${line.length ? line.map((x, k) => `<button class="chip on" data-k="${k}">${k + 1}. ${esc(x.t)}</button>`).join('') : `<span style="color:var(--muted)">${tr('Tap the steps in the right order', 'Tippe die Schritte in der richtigen Reihenfolge an')}</span>`}</div>
+          <div class="pr-pool">${pool.map((x, k) => `<button class="chip" data-p="${k}">${esc(x.t)}</button>`).join('')}</div>`;
+        $$('[data-p]', el).forEach((b) => (b.onclick = () => { line.push(...pool.splice(+b.dataset.p, 1)); draw(); }));
+        $$('[data-k]', el).forEach((b) => (b.onclick = () => { pool.push(...line.splice(+b.dataset.k, 1)); draw(); }));
+        ans = pool.length ? null : line.map((x) => x.k);
+      };
+      draw();
+    }
+    const next = () => { answers[i] = ans; i++; i < qs.length ? show() : finish(); };
+    $('#ex-next', box).onclick = next;
+    $('#ex-end', box).onclick = () => { if (confirm(tr('Hand in now? Unanswered questions count as wrong.', 'Jetzt abgeben? Unbeantwortete Fragen zählen als falsch.'))) finish(); };
+  }
+  function finish() {
+    clearInterval(timer);
+    if (i < qs.length) answers[i] = ans; // handed in early or time ran out
+    const secs = Math.round((Date.now() - started) / 1000);
+    const res = qs.map((q, k) => ({ q, ans: answers[k], ok: checkAnswer(q, answers[k]) }));
+    const score = res.filter((r) => r.ok).length, passed = score / qs.length >= EXAM_PASS;
+    const st = store.get();
+    st.exams = [...st.exams, { t: Date.now(), score, total: qs.length, secs }].slice(-20);
+    res.forEach((r) => { if (!r.ok && r.q.card) srs.flag(r.q.card); });
+    if (score) store.addXP(score, tr('Exam', 'Prüfung')); else store.save();
+    if (passed) store.award('exam-pass', 50, tr('Exam passed', 'Prüfung bestanden'));
+    sfx.play(passed ? 'win' : 'bad');
+    const bySection = LEVELS.map((lv) => { const rs = res.filter((r) => r.q.mod.level === lv.id); return { lv, n: rs.length, ok: rs.filter((r) => r.ok).length }; }).filter((s) => s.n);
+    const weakMods = [...new Set(res.filter((r) => !r.ok).map((r) => r.q.mod))];
+    const wrong = res.filter((r) => !r.ok);
+    box.innerHTML = `<div style="text-align:center">
+        <div style="font-size:3.4rem">${passed ? '🎓' : '📚'}</div>
+        <h1>${passed ? tr('Passed!', 'Bestanden!') : tr('Not passed yet', 'Noch nicht bestanden')}</h1>
+        <div class="big-score" style="color:${passed ? 'var(--mint)' : 'var(--orange)'}">${pct(score, qs.length)} %</div>
+        <p>${score}/${qs.length} ${tr('correct', 'richtig')} · ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')} min · ${tr('pass mark', 'Bestehensgrenze')} ${EXAM_PASS * 100} %</p>
+      </div>
+      <h2 style="margin-top:32px">${tr('By section', 'Nach Abschnitt')}</h2>
+      <div class="card exam-sections">${bySection.map((s) => `<div><span>${esc(s.lv.name)}</span><div class="progress-bar"><div style="width:${pct(s.ok, s.n)}%;${s.ok / s.n < EXAM_PASS ? 'background:var(--orange)' : ''}"></div></div><b class="mono">${s.ok}/${s.n}</b></div>`).join('')}</div>
+      ${weakMods.length ? `<h2 style="margin-top:32px">${tr('Worth repeating', 'Das solltest du wiederholen')}</h2>
+      <div class="exam-weak">${weakMods.map((m) => `<a class="chip" href="#/learn/${m.id}">${m.icon} ${esc(m.title)}</a>`).join('')}</div>` : ''}
+      ${wrong.length ? `<details class="card exam-wrong" style="margin-top:24px"><summary>${tr(`Show the ${wrong.length} mistakes`, `Die ${wrong.length} Fehler ansehen`)}</summary>${wrong.map((r) => `<div class="exam-miss"><b>${esc(r.q.q)}</b>
+        ${r.ans != null && (r.q.kind === 'choice' || r.q.kind === 'type') ? `<div style="color:var(--danger)">✗ ${esc(r.ans)}</div>` : r.ans == null ? `<div style="color:var(--muted)">${tr('not answered', 'nicht beantwortet')}</div>` : ''}
+        <div style="color:var(--mint)">✓ ${esc(solutionOf(r.q))}</div><small style="color:var(--text-dim)">${esc(r.q.why)}</small></div>`).join('')}</details>` : ''}
+      <div class="btn-row" style="justify-content:center;margin-top:28px"><button class="btn" id="ex-again">${tr('New exam', 'Neue Prüfung')}</button><a class="btn ghost" href="#/train">${tr('Back to practice', 'Zurück zum Üben')}</a></div>`;
+    $('#ex-again', box).onclick = () => exam(app);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+}
+
 export function notFound(app) {
   app.innerHTML = `<div class="wrap" style="padding:120px 0;text-align:center"><div style="font:800 6rem var(--font-display);color:var(--orange)">404</div><h2>${tr('Destination host unreachable', 'Zielhost nicht erreichbar')}</h2><p>${tr('ICMP type 3 — this route doesn’t exist.', 'ICMP Typ 3 – diese Route gibt es nicht.')}</p><a class="btn" href="#/">${tr('Back to the default route', 'Zurück zur Default-Route')}</a></div>`;
 }
@@ -652,6 +773,7 @@ export const BADGES = [
   { icon: '🧱', name: tr('Address architect', 'Adress-Architekt'), desc: tr('Finish Subnet Blocks', 'Subnetz-Blöcke durchspielen'), test: () => has('blocks-win') },
   { icon: '🕵', name: tr('DNS detective', 'DNS-Detektiv'), desc: tr('Solve every DNS case', 'Alle DNS-Fälle lösen'), test: () => has('dnsdet-win') },
   { icon: '🧙', name: tr('Network wizard', 'Netzwerk-Magier'), desc: tr('10+ correct in the Challenge', '10+ richtig in der Challenge'), test: () => has('challenge-10') },
+  { icon: '🎓', name: tr('Certified', 'Geprüft'), desc: tr('Pass the final exam', 'Die Abschlussprüfung bestehen'), test: () => has('exam-pass') },
   { icon: '🌐', name: tr('Status collector', 'Statuscode-Sammler'), desc: tr('Find all 9 HTTP status codes', 'Alle 9 HTTP-Statuscodes finden'), test: () => has('http-9') },
 ];
 
@@ -695,6 +817,7 @@ export function profile(app) {
       ${stat(tr('DAY STREAK', 'TAGE-SERIE'), `${dayStreak(st.days)} 🔥`, 'var(--yellow)', `<small class="mono" style="color:var(--muted)">${srs.learnedCount()} ${tr('cards learned', 'Karten gelernt')}</small>`)}
     </div>
     <div class="card week"><div><small class="mono" style="color:var(--muted)">${tr('THIS WEEK', 'DIESE WOCHE')}</small> <small class="mono" style="color:var(--yellow);margin-left:8px">🔥 ${dayStreak(st.days)} ${tr('day streak', 'Tage Serie')} · ${tr('goal', 'Ziel')} ${st.goal} XP</small></div><div class="week-bars">${weekBars(st)}</div></div>
+    ${st.exams.length ? `<div class="card exam-hist"><small class="mono" style="color:var(--muted)">${tr('EXAMS', 'PRÜFUNGEN')}</small>${st.exams.slice(-5).reverse().map((x) => `<div><span>${new Date(x.t).toLocaleDateString(lang)}</span><b style="color:${x.score / x.total >= EXAM_PASS ? 'var(--mint)' : 'var(--orange)'}">${pct(x.score, x.total)} %</b><small class="mono" style="color:var(--muted)">${x.score}/${x.total} · ${Math.round(x.secs / 60)} min</small></div>`).join('')}<a href="#/exam">${tr('Take the exam →', 'Zur Prüfung →')}</a></div>` : ''}
     ${allDone ? `<div class="callout"><span class="ci">🎓</span><div><p><b>${tr('You finished every lesson!', 'Du hast alle Lektionen abgeschlossen!')}</b> <a href="#/certificate">${tr('Get your certificate →', 'Hol dir dein Zertifikat →')}</a></p></div></div>` : `<p style="color:var(--muted)">🎓 ${tr(`Finish all ${MODULES.length} lessons to unlock your certificate.`, `Schließe alle ${MODULES.length} Lektionen ab, um dein Zertifikat freizuschalten.`)}</p>`}
     <h2>${tr('Badges', 'Abzeichen')}</h2>
     <div class="badge-grid">${[...earned, ...BADGES.filter((b) => !earned.includes(b))].map((b) => { const ok = earned.includes(b); return `<div class="badge ${ok ? 'on' : ''}"><div class="badge-ico">${ok ? b.icon : '🔒'}</div><b>${b.name}</b><small>${b.desc}</small></div>`; }).join('')}</div>
@@ -708,7 +831,9 @@ export function profile(app) {
       <div class="field"><label for="pf-name">${tr('Display name (also on your certificate)', 'Anzeigename (auch auf dem Zertifikat)')}</label><input class="input" id="pf-name" maxlength="60" value="${esc(st.name || '')}" placeholder="${esc(acct.displayName())}"></div>
       <div class="btn-row">
         ${user ? `<button class="btn ghost" id="pf-out">${tr('Log out', 'Abmelden')}</button>` : ''}
+        <button class="btn ghost" id="pf-export">⬇ ${tr('Export progress (JSON)', 'Fortschritt exportieren (JSON)')}</button>
         <button class="btn ghost" id="pf-reset" style="color:var(--danger)">${tr('Reset my progress', 'Meinen Fortschritt zurücksetzen')}</button>
+        ${user ? `<button class="btn ghost" id="pf-delete" style="color:var(--danger)">${tr('Delete my account', 'Mein Konto löschen')}</button>` : ''}
       </div>
     </div>
   </div>${footer()}`;
@@ -716,6 +841,18 @@ export function profile(app) {
   name.addEventListener('change', () => { st.name = name.value.trim().slice(0, 60); store.save(); toast(tr('Name saved', 'Name gespeichert')); profile(app); });
   $('#pf-out', app)?.addEventListener('click', () => acct.logout());
   $$('#pf-goal button', app).forEach((b) => (b.onclick = () => { st.goal = +b.dataset.g; store.save(); profile(app); }));
+  $('#pf-export', app).addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(store.get(), null, 2)], { type: 'application/json' }));
+    a.download = `packetcraft-${dayKey()}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  $('#pf-delete', app)?.addEventListener('click', async () => {
+    if (!confirm(tr('Delete your account and all progress saved in it? This cannot be undone.', 'Konto und den gesamten darin gespeicherten Fortschritt löschen? Das kann nicht rückgängig gemacht werden.'))) return;
+    const err = await acct.deleteAccount();
+    if (err) toast(`⚠ ${esc(err)}`); else { toast(tr('Account deleted', 'Konto gelöscht')); location.hash = '#/'; }
+  });
   $('#pf-reset', app).addEventListener('click', () => { if (confirm(tr('Reset all XP and progress? This cannot be undone.', 'Alle XP und Fortschritte zurücksetzen? Das kann nicht rückgängig gemacht werden.'))) { store.reset(); toast(tr('Progress reset', 'Fortschritt zurückgesetzt')); profile(app); } });
 }
 

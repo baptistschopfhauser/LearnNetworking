@@ -44,7 +44,7 @@ It's a static site (accounts optionally via Supabase): Vite, vanilla JS and Thre
 With a Supabase project configured, users can sign in with **Google** or e-mail + password, and each user's progress (XP, lessons, flashcards, high scores) is stored in their account and synced across devices. Without it, the site works as before and saves progress in the browser. On a user's first login their guest progress is uploaded; logging out clears the progress on that device.
 
 1. Create a free project at supabase.com.
-2. **SQL Editor** → paste `supabase/schema.sql` → **Run** (creates the `progress` table with row level security).
+2. **SQL Editor** → paste `supabase/schema.sql` → **Run** (creates the `progress` table with row level security and the `delete_my_account` function behind the "Delete my account" button). Running it again is safe.
 3. **Project Settings → API**: copy the *Project URL* and the *anon public* key into `site/src/config.js`.
 4. **Authentication → URL Configuration**: set *Site URL* to your GitHub Pages URL (e.g. `https://<user>.github.io/LearnNetworking/`) and add `http://localhost:5173/` under *Redirect URLs*.
 5. Google login: in Google Cloud Console create an *OAuth client ID* (type *Web application*) with the redirect URI `https://<project-ref>.supabase.co/auth/v1/callback`, then paste its client ID and secret into Supabase **Authentication → Providers → Google** and enable it.
