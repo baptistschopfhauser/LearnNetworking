@@ -78,6 +78,48 @@ assert.ok(G.segmentHasRouter(dev, cab, segs[G.segmentOf(segs, 1)]));
 assert.ok(!G.survivesAnyCableCut(dev, cab, [1, 2], 5));                    // single uplink
 const dev2 = [...dev, { id: 7, type: 'router' }];
 assert.ok(G.survivesAnyCableCut(dev2, [...cab, [3, 7], [7, 5]], [1, 2], 5)); // second router + uplink
+// packet sniffer
+{
+  let a = 7; const rnd = () => { a = (a * 16807) % 2147483647; return a / 2147483647; };
+  for (const type of G.ATTACKS) for (let r = 0; r < 20; r++) {
+    const c = G.sniffCase(type, rnd);
+    assert.ok(c.suspects.includes(c.attacker), `${type}: attacker is a suspect`);
+    assert.equal(new Set(c.suspects).size, c.suspects.length);
+    assert.ok(c.packets.every((p, i) => p.no === i + 1 && (i === 0 || p.t >= c.packets[i - 1].t)), `${type}: numbered and in time order`);
+    const by = (f) => c.packets.filter(G.parseFilter(f));
+    if (type === 'portscan') assert.ok(new Set(by(`ip.src==${c.attacker} && tcp.flags.syn==1`).map((p) => p.dport)).size >= 15);
+    if (type === 'bruteforce') assert.ok(by(`ip.src==${c.attacker} && tcp.port==22 && tcp.flags.syn==1`).length >= 10);
+    if (type === 'dnstunnel') assert.ok(by(`dns && ip.src==${c.attacker}`).every((p) => p.info.includes('exfil-cdn.net')));
+    if (type === 'arpspoof') {
+      const lies = by('arp').filter((p) => p.info.startsWith('192.168.1.1 is at') && p.eth !== by('arp').find((q) => q.info.startsWith('192.168.1.1 is at')).eth);
+      assert.ok(lies.length >= 9 && lies.every((p) => p.src === c.attacker));
+    }
+    // no one else looks like the attack
+    if (type !== 'arpspoof') assert.ok(c.packets.filter((p) => p.src !== c.attacker && p.dst !== c.attacker && /exfil|libssh/.test(p.info)).length === 0);
+  }
+  const p = { proto: 'TCP', l4: 'tcp', src: '10.0.0.1', dst: '10.0.0.2', sport: 50000, dport: 22, flags: 'SYN', eth: 'x' };
+  const arp = { proto: 'ARP', l4: null, src: '10.0.0.1', dst: 'Broadcast', flags: '', eth: 'x' };
+  assert.ok(G.parseFilter('')(p)); assert.ok(G.parseFilter('tcp.port == 22 && ip.addr==10.0.0.2')(p));
+  assert.ok(!G.parseFilter('udp || arp')(p)); assert.ok(G.parseFilter('udp || arp')(arp)); assert.ok(!G.parseFilter('ip.src==10.0.0.1')(arp));
+  assert.ok(G.parseFilter('!arp')(p)); assert.ok(G.parseFilter('tcp.flags.syn==1')(p)); assert.ok(!G.parseFilter('tcp.flags.syn==1')({ ...p, flags: 'SYN, ACK'.replace('SYN', 'X') }));
+  assert.equal(G.parseFilter('ip.src = 1'), null); assert.equal(G.parseFilter('http'), null); assert.equal(G.parseFilter('tcp &&'), null);
+}
+// congestion racer (Reno)
+{
+  let s = G.ccInit();
+  const seq = []; for (let i = 0; i < 8; i++) { s = G.ccTick(s, true, 1000, 0); seq.push(s.cwnd); }
+  assert.deepEqual(seq, [2, 4, 8, 16, 32, 64, 65, 66]);                    // slow start doubles, then +1 per RTT
+  assert.equal(s.phase, 'avoid');
+  assert.equal(G.ccTick({ ...s, cwnd: 10 }, false, 100, 0).cwnd, 10);      // no gas: window holds
+  const l = G.ccTick({ ...G.ccInit(), cwnd: 50, phase: 'avoid' }, true, 40, 8);
+  assert.equal(l.phase, 'loss'); assert.equal(l.lost, 2); assert.equal(l.sent, 40);
+  assert.equal(G.ccTick(l, true, 40, 8), l);                               // stuck until the sender reacts
+  assert.deepEqual([G.ccFastRecovery(l).cwnd, G.ccFastRecovery(l).ssthresh, G.ccFastRecovery(l).phase], [25, 25, 'avoid']);
+  assert.deepEqual([G.ccTimeout(l).cwnd, G.ccTimeout(l).ssthresh, G.ccTimeout(l).phase], [1, 25, 'slow']);
+  assert.deepEqual(G.ccTick({ ...G.ccInit(), cwnd: 16, ssthresh: 20 }, true, 99, 0).cwnd, 20); // slow start stops at ssthresh
+  assert.equal(G.ccTick(G.ccInit(), true, 99, 0, true).phase, 'loss');   // random loss
+  for (const k of Object.keys(G.TRACKS)) for (let i = 0; i < 200; i++) assert.ok(G.TRACKS[k].cap(i) >= 8);
+}
 console.log('selftest: game logic ok');
 
 import { GLOSSARY_EN } from '../site/src/data/glossary.en.js';

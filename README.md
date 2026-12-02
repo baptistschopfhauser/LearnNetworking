@@ -4,22 +4,24 @@ An interactive website that teaches computer networking from the very basics ("w
 
 ## What's inside
 
-**18 lessons in 4 tracks.** Each has plain-language explanations, analogies, live labs, optional *deep dive* panels and a quiz.
+**22 lessons in 4 tracks.** Each has plain-language explanations, analogies, live labs, optional *deep dive* panels and a quiz.
 
 | Track | Lessons |
 |---|---|
 | Foundations | What is a network? · Layers (OSI & TCP/IP) · Bits on the wire · Wi‑Fi & wireless |
 | Core mechanics | IP addresses & binary · Subnetting · IPv6 in depth · Ethernet, switches & ARP · VLANs & Spanning Tree · Routing · TCP & UDP |
 | The Internet you use | DNS · HTTP & TLS · E-mail (SMTP, SPF, DKIM, DMARC) · NAT, firewalls & security · VPNs & WireGuard |
-| Pro track | Troubleshooting like a pro · Load balancing, CDNs & scale |
+| Pro track | Troubleshooting like a pro · Load balancing, CDNs & scale · Linux network commands · BGP · Docker & Kubernetes networking · Cloud networking (VPCs) |
 
 **23 interactive labs**, among them a simulated Linux terminal with 10 missions, a Wi‑Fi floor-plan planner, a load balancer simulator, an IPv6 compression drill and EUI-64 builder, a switch loop with a broadcast storm and Spanning Tree, a VPN "who sees what" view, an e-mail delivery trace with SPF/DKIM/DMARC checks, a subnet calculator, a TCP tracer with packet loss, a DNS resolver walkthrough and a firewall rule puzzle. Every lab is also available on its own in the toolkit.
 
-**7 3D experiences** (Three.js), all with sound, touch controls (drag to orbit, pinch to zoom) and layouts that adapt to phones:
+**9 3D experiences** (Three.js), all with sound, touch controls (drag to orbit, pinch to zoom) and layouts that adapt to phones:
 - **Journey of a Click**: a guided 3D cinematic of a page load: ARP, DNS recursion, TCP, TLS 1.3, HTTP.
 - **Network Builder**: place switches and routers, run cables, solve five missions (first LAN → Internet via NAT → two subnets → no single point of failure → DMZ on a budget).
 - **Subnet Blocks**: a /24 as a 3D board; pick the right prefix for each team and fit aligned blocks together.
 - **DNS Detective**: seven real-world DNS outages; inspect caches and zone files, accuse the guilty server, pick the fix.
+- **Packet Sniffer**: Wireshark-style captures with display filters; find the port scanner, ARP spoofer, DNS tunnel or SSH brute forcer.
+- **Congestion Racer**: you are TCP Reno's congestion window; slow start, additive increase, halve on 3 duplicate ACKs, on fibre, Wi‑Fi and mobile tracks.
 - **Packet Runner**: be an IP packet; longest-prefix match at every router, three difficulty levels, links that fail mid-route.
 - **Encapsulation Elevator**: build and unwrap packets layer by layer; 8 scenarios incl. VPN tunnels and HTTP/3.
 - **Firewall Defender**: an arcade firewall with growing policies and a DDoS wave.
