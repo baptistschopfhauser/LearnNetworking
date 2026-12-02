@@ -1,6 +1,7 @@
 import { lang, tr } from '../i18n.js';
-import { MODULES_EN } from './modules.en.js';
-import { MODULES_DE } from './modules.de.js';
+
+// Lesson order (both language files must contain exactly these ids; checked by scripts/selftest.mjs).
+export const ORDER = ['what-is-a-network', 'layers', 'bits-on-the-wire', 'wifi', 'ip-addresses', 'subnetting', 'ipv6', 'switching', 'vlans', 'routing', 'tcp-udp', 'dns', 'http-tls', 'nat-firewalls', 'email', 'vpn', 'troubleshooting', 'scale'];
 
 export const LEVELS = [
   { id: 'foundations', name: tr('Foundations', 'Grundlagen'), blurb: tr('What a network is, how data is layered, and how bits travel.', 'Was ein Netzwerk ist, wie Daten geschichtet werden und wie Bits reisen.') },
@@ -9,7 +10,7 @@ export const LEVELS = [
   { id: 'pro', name: tr('Pro track', 'Profi-Spur'), blurb: tr('Diagnose problems like an engineer and run services at scale.', 'Fehler wie ein Profi finden und Dienste im großen Maßstab betreiben.') },
 ];
 
-// English defines order and ids; a German version replaces its English twin when present.
-const DE = Object.fromEntries(MODULES_DE.map((m) => [m.id, m]));
-export const MODULES = MODULES_EN.map((m) => (lang === 'de' && DE[m.id]) || m);
+// Only the active language is downloaded (top-level await, build target es2022).
+const list = lang === 'de' ? (await import('./modules.de.js')).MODULES_DE : (await import('./modules.en.js')).MODULES_EN;
+export const MODULES = ORDER.map((id) => list.find((m) => m.id === id));
 export const moduleById = (id) => MODULES.find((m) => m.id === id);

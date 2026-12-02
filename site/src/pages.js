@@ -5,8 +5,9 @@ import { GLOSSARY_EN } from './data/glossary.en.js';
 import { tr, lang } from './i18n.js';
 import * as srs from './srs.js';
 import { sfx } from './sfx.js';
-import { mountWidgets, WIDGETS } from './widgets/index.js';
+import { mountWidgets, WIDGET_COUNT } from './widgets/mount.js';
 import * as acct from './account.js';
+import * as pwa from './pwa.js';
 import { exercisesFor, checkTyped, checkAnswer, EXERCISE_COUNT } from './exercises.js';
 
 
@@ -83,7 +84,7 @@ export async function home(app, intro = false) {
       </div>
       <div class="hero-stats">
         <div><b>${MODULES.length}</b>${tr('modules', 'Lektionen')}</div>
-        <div><b>${Object.keys(WIDGETS).length}</b>${tr('interactive labs', 'interaktive Labs')}</div>
+        <div><b>${WIDGET_COUNT}</b>${tr('interactive labs', 'interaktive Labs')}</div>
         <div><b>${GAMES.length}</b>${tr('3D experiences', '3D-Erlebnisse')}</div>
         <div><b>${done}/${MODULES.length}</b>${tr('completed', 'abgeschlossen')}</div>
       </div>
@@ -829,6 +830,7 @@ export function profile(app) {
     <div class="card" style="display:flex;flex-direction:column;gap:16px;max-width:560px">
       <div class="field"><label>${tr('Daily goal', 'Tagesziel')}</label><div class="seg" id="pf-goal">${GOALS.map((g) => `<button data-g="${g}" class="${st.goal === g ? 'on' : ''}">${g} XP</button>`).join('')}</div></div>
       <div class="field"><label for="pf-name">${tr('Display name (also on your certificate)', 'Anzeigename (auch auf dem Zertifikat)')}</label><input class="input" id="pf-name" maxlength="60" value="${esc(st.name || '')}" placeholder="${esc(acct.displayName())}"></div>
+      ${pwa.installed() ? '' : pwa.canPrompt() ? `<div class="field"><label>${tr('App', 'App')}</label><button class="btn" id="pf-install" style="align-self:flex-start">📲 ${tr('Install PacketCraft as an app', 'PacketCraft als App installieren')}</button></div>` : pwa.isIOS() ? `<div class="field"><label>${tr('App', 'App')}</label><p style="margin:0;color:var(--text-dim)">📲 ${tr('In Safari tap <b>Share</b> → <b>Add to Home Screen</b> to use PacketCraft like an app, also offline.', 'Tippe in Safari auf <b>Teilen</b> → <b>Zum Home-Bildschirm</b>, um PacketCraft wie eine App zu nutzen – auch offline.')}</p></div>` : ''}
       <div class="btn-row">
         ${user ? `<button class="btn ghost" id="pf-out">${tr('Log out', 'Abmelden')}</button>` : ''}
         <button class="btn ghost" id="pf-export">⬇ ${tr('Export progress (JSON)', 'Fortschritt exportieren (JSON)')}</button>
@@ -841,6 +843,7 @@ export function profile(app) {
   name.addEventListener('change', () => { st.name = name.value.trim().slice(0, 60); store.save(); toast(tr('Name saved', 'Name gespeichert')); profile(app); });
   $('#pf-out', app)?.addEventListener('click', () => acct.logout());
   $$('#pf-goal button', app).forEach((b) => (b.onclick = () => { st.goal = +b.dataset.g; store.save(); profile(app); }));
+  $('#pf-install', app)?.addEventListener('click', async () => { if (await pwa.promptInstall()) toast(tr('Installed!', 'Installiert!'), 'xp'); profile(app); });
   $('#pf-export', app).addEventListener('click', () => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(store.get(), null, 2)], { type: 'application/json' }));

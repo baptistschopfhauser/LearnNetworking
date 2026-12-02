@@ -4,6 +4,7 @@ import * as pages from './pages.js';
 import { initPalette } from './palette.js';
 import { lang, tr, setLang } from './i18n.js';
 import * as account from './account.js';
+import './pwa.js';
 
 const app = $('#app');
 
