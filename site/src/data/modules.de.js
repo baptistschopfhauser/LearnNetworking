@@ -43,6 +43,10 @@ ${deep('Paketmitschnitt: tcpdump und Wireshark', `
 ${deep('MTU-Probleme: kleine Seiten laden, große hängen', `
 <p>Ein klassisches Rätsel: SSH-Logins gehen, kleine Seiten laden, aber große Downloads hängen. Oft senkt ein Tunnel (VPN, PPPoE) die Pfad-<strong>MTU</strong>, und eine Firewall blockt die ICMP-Meldungen „Fragmentation Needed“, auf die <strong>Path-MTU-Discovery</strong> angewiesen ist. Große Pakete verschwinden lautlos – ein „schwarzes Loch“. Testen mit <code>ping -M do -s 1472 host</code> (1472 + 28 Byte Header = 1500). Lösung: ICMP erlauben oder die TCP-MSS auf dem Router begrenzen.</p>`)}
 `,
+    checks: [
+      { after: "method", q: "Wie finden Profis einen Netzwerkfehler?", a: ["Schichten von unten nach oben prüfen; die erste fehlerhafte ist das Problem", "Alles neu starten", "Mit dem Browser anfangen"], c: 0, why: "Verbindung, Gateway, Internet per IP, DNS, Dienst: eine Frage pro Schicht." },
+      { after: "reading", q: "traceroute zeigt bei einem Hop * * *, das Ziel antwortet aber. Ist etwas kaputt?", a: ["Ja, der Router ist ausgefallen", "Wahrscheinlich nicht: Viele Router ignorieren Testpakete", "Ja, DNS ist kaputt"], c: 1, why: "Sorgen muss man sich erst machen, wenn das Ziel selbst nicht antwortet." },
+    ],
     quiz: [
       { q: 'Du erreichst 1.1.1.1 per ping, aber nicht example.com. Was ist am wahrscheinlichsten kaputt?', a: ['Das Kabel', 'DNS', 'TCP', 'Das Default-Gateway'], c: 1, why: 'Eine IP zu erreichen beweist, dass Routing funktioniert; scheitert es beim Namen, deutet das auf die Namensauflösung.' },
       { q: 'Ein Linux-Host antwortet mit ttl=57. Wie viele Hops ist er ungefähr entfernt?', a: ['57', '7', '64', '121'], c: 1, why: 'Linux startet bei 64; 64 − 57 = 7 Router haben sie verringert.' },
@@ -84,6 +88,12 @@ ${deep('Health Checks, Failover und die „Thundering Herd“', `
 ${deep('Globaler Verkehr: DNS, Anycast und BGP im Zusammenspiel', `
 <p>Eine Anfrage an einen globalen Dienst wird dreimal gesteuert: <strong>GeoDNS</strong> oder <strong>Anycast</strong> wählt eine Region, ein L4-LB im Rechenzentrum verteilt Flows per ECMP und Consistent Hashing auf Maschinen, und ein L7-Proxy leitet die HTTP-Anfrage zum richtigen Microservice. Fällt eine ganze Region aus, verlagern DNS- oder BGP-Ankündigungen die Nutzer innerhalb von Sekunden bis Minuten.</p>`)}
 `,
+    checks: [
+      { after: "one-server", q: "Womit verbinden sich Clients vor einer Gruppe von Servern?", a: ["Mit der eigenen IP jedes Servers", "Mit einer virtuellen IP des Load Balancers", "Mit dem DNS-Server"], c: 1, why: "Der Load Balancer hat eine Adresse und wählt einen gesunden Server dahinter." },
+      { after: "algorithms", q: "Welcher Algorithmus schickt denselben Client immer zum selben Server?", a: ["Round Robin", "Least Connections", "Hash (IP oder Cookie)"], c: 2, why: "Ein Hash über den Client ergibt „Sticky Sessions“." },
+      { after: "l4-l7", q: "Was kann nur ein Layer-7-Load-Balancer?", a: ["Nach URL-Pfad verteilen", "Nach Port weiterleiten", "TCP weiterleiten"], c: 0, why: "Er versteht HTTP und kann /api und /images an verschiedene Gruppen schicken." },
+      { after: "cdn", q: "Warum macht ein CDN Websites schneller?", a: ["Kopien liegen nahe beim Nutzer, das Licht reist kürzer", "Es komprimiert das Internet", "Es überspringt DNS"], c: 0, why: "Die Latenz hängt an der Entfernung; ein naher Edge-Server antwortet in Millisekunden." },
+    ],
     quiz: [
       { q: 'Ein Backend wird deutlich langsamer. Welches Verfahren passt sich automatisch an?', a: ['Round Robin', 'Least Connections', 'IP-Hash', 'Zufall'], c: 1, why: 'Ein langsamer Server sammelt offene Anfragen an, also schickt Least Connections ihm weniger neue.' },
       { q: 'Was löst ein CDN-Cache-„Miss“ aus?', a: ['Eine Fehlerseite', 'Der Edge holt den Inhalt vom Origin', 'Eine DNS-Abfrage', 'Einen TCP-Reset'], c: 1, why: 'Bei einem Miss holt der Edge das Objekt vom Origin, speichert es und liefert es aus.' },
@@ -134,6 +144,12 @@ LISTEN → SYN_RCVD → ESTABLISHED → CLOSE_WAIT → LAST_ACK → CLOSED      
 ${deep('QUIC: TCPs Nachfolger auf UDP', `
 <p>TCP hat <strong>Head-of-Line-Blocking</strong>: Ein verlorenes Segment hält alle Daten dahinter auf, selbst für unabhängige HTTP/2-Streams. Und sein Handshake plus TLS kostet 2–3 Rundreisen. <strong>QUIC</strong> läuft über UDP, verschlüsselt fast alles (auch Transport-Header), multiplext unabhängige Streams, sodass Verlust in einem die anderen nicht blockiert, und verbindet Transport- und TLS-1.3-Handshake zu 1 RTT (0-RTT bei Wiederaufnahme). Verbindungen überleben IP-Wechsel (WLAN → 4G) dank Connection-IDs. HTTP/3 ist HTTP über QUIC.</p>`)}
 `,
+    checks: [
+      { after: "ports", q: "Was bringt Daten zum richtigen Programm auf einem Rechner?", a: ["Die IP-Adresse", "Die Portnummer", "Die MAC-Adresse"], c: 1, why: "IP findet den Rechner, der Port das Programm (443 Web, 22 SSH)." },
+      { after: "udp-vs-tcp", q: "Welches Protokoll hat keinen Handshake und keine Zustellgarantie?", a: ["UDP", "TCP", "Beide"], c: 0, why: "UDP sendet einfach; um Zuverlässigkeit kümmert sich, falls nötig, die Anwendung." },
+      { after: "handshake", q: "Was macht TCP, wenn ein ACK nicht rechtzeitig kommt?", a: ["Bricht die Verbindung ab", "Sendet die Daten erneut", "Wechselt zu UDP"], c: 1, why: "Nach dem Timeout sendet der Sender die unbestätigten Daten erneut." },
+      { after: "windows", q: "Wer bestimmt rwnd, das Fenster der Flusskontrolle?", a: ["Der Empfänger, nach seinem freien Puffer", "Der Sender", "Die Router unterwegs"], c: 0, why: "Der Empfänger meldet, wie viel er aufnehmen kann; cwnd ist die eigene Grenze des Senders fürs Netz." },
+    ],
     quiz: [
       { q: 'In welcher Reihenfolge läuft der TCP-Handshake?', a: ['ACK, SYN, SYN-ACK', 'SYN, SYN-ACK, ACK', 'SYN, ACK, FIN', 'HELLO, OK, GO'], c: 1, why: 'Der Client sendet SYN, der Server antwortet SYN-ACK, der Client bestätigt mit ACK.' },
       { q: 'Warum bevorzugen Onlinespiele oft UDP?', a: ['Es ist verschlüsselt', 'Alte Daten sind nutzlos – Warten auf Neusendungen erzeugt Lag', 'Es hat größere Pakete', 'Router bevorzugen es'], c: 1, why: 'Ein Positions-Update von vor 200 ms ist wertlos; besser gleich das nächste nehmen, als auf eine Neusendung zu warten.' },
@@ -183,6 +199,12 @@ ${deep('DNS-Sicherheit: Spoofing, DNSSEC, DoH und DoT', `
 ${deep('Wie CDNs dich per DNS zum nächsten Server schicken', `
 <p>Löst du einen Namen auf, den ein CDN bedient, schaut der autoritative Server auf den Standort des Resolvers (oder den <strong>EDNS-Client-Subnet</strong>-Hinweis) und antwortet mit der IP eines nahen Edge-Servers. Oft zeigt ein CNAME von <code>www.shop.com</code> auf etwas wie <code>shop.cdn-anbieter.net</code>, damit das CDN die Antwort steuert. Mit kurzen TTLs lässt sich Verkehr so in Sekunden von überlasteten oder ausgefallenen Standorten weglenken.</p>`)}
 `,
+    checks: [
+      { after: "why-dns", q: "Was macht DNS hauptsächlich?", a: ["Websites verschlüsseln", "Namen in IP-Adressen übersetzen", "IP-Adressen vergeben"], c: 1, why: "Menschen merken sich Namen, Router brauchen Adressen. (Adressen vergibt DHCP.)" },
+      { after: "hierarchy", q: "Welcher Teil von en.wikipedia.org ist die Top-Level-Domain?", a: ["en", "wikipedia", "org"], c: 2, why: "Namen liest man von rechts nach links: Root, dann .org, dann wikipedia, dann en." },
+      { after: "resolution", q: "Wer geht für dich den Baum Root → TLD → autoritativ ab?", a: ["Der rekursive Resolver", "Dein Browser", "Der Webserver"], c: 0, why: "Dein Gerät fragt einen Resolver (z. B. 1.1.1.1), der die Arbeit macht und das Ergebnis speichert." },
+      { after: "records", q: "Welcher Eintrag sagt, wohin E-Mails einer Domain gehen?", a: ["A", "MX", "CNAME"], c: 1, why: "MX = Mail Exchanger." },
+    ],
     quiz: [
       { q: 'Welcher Eintrag bildet einen Namen auf eine IPv6-Adresse ab?', a: ['A', 'AAAA', 'MX', 'PTR'], c: 1, why: 'AAAA-Einträge („Quad-A“) enthalten 128-Bit-IPv6-Adressen.' },
       { q: 'Wen fragt ein rekursiver Resolver bei leerem Cache zuerst?', a: ['Den autoritativen Server', 'Einen Root-Server', 'Den TLD-Server', 'Deinen Browser'], c: 1, why: 'Root-Server verweisen auf die richtigen TLD-Server, die auf die autoritativen verweisen.' },
@@ -241,6 +263,11 @@ ${deep('HTTP/1.1 vs. HTTP/2 vs. HTTP/3', `
 ${deep('Forward Secrecy: warum mitgeschnittener Verkehr sicher bleibt', `
 <p>Beim alten RSA-Schlüsseltausch verschlüsselte der Browser den Sitzungsschlüssel mit dem Langzeitschlüssel des Servers. Wer diesen Schlüssel Jahre später stahl, konnte jede mitgeschnittene Sitzung entschlüsseln. TLS 1.3 <em>verlangt</em> <strong>ephemeres Diffie-Hellman</strong> (ECDHE): frische Schlüssel pro Verbindung, danach weggeworfen. Wird der Zertifikatsschlüssel später kompromittiert, verrät das nichts über vergangene Sitzungen – das ist <strong>Forward Secrecy</strong>.</p>`)}
 `,
+    checks: [
+      { after: "http", q: "Welcher Bereich von Statuscodes bedeutet, dass der Server versagt hat?", a: ["2xx", "4xx", "5xx"], c: 2, why: "4xx = der Client hat etwas Falsches angefragt, 5xx = der Server hat ein Problem." },
+      { after: "page-load", q: "Was passiert zuerst, wenn du eine Website öffnest?", a: ["DNS-Abfrage", "TLS-Handshake", "HTTP-Anfrage"], c: 0, why: "Bevor irgendetwas eine Verbindung aufbauen kann, muss der Name zur IP-Adresse werden." },
+      { after: "tls", q: "Was sieht der Lauscher im Farben-Bild von Diffie-Hellman?", a: ["Beide geheimen Farben", "Nur die Mischungen, die sich nicht entmischen lassen", "Die Endfarbe"], c: 1, why: "Beide Seiten kommen zum selben Schlüssel, ohne ihn je zu senden." },
+    ],
     quiz: [
       { q: 'Was bedeutet HTTP 404?', a: ['Server abgestürzt', 'Nicht gefunden', 'Verboten', 'Dauerhaft verschoben'], c: 1, why: '4xx sind Client-Fehler; 404 heißt, die Ressource existiert auf dem Server nicht.' },
       { q: 'Welche TLS-Eigenschaft sorgt dafür, dass du mit dem echten Server sprichst?', a: ['Vertraulichkeit', 'Integrität', 'Authentizität', 'Kompression'], c: 2, why: 'Die Zertifikatskette weist die Identität des Servers nach.' },
@@ -281,6 +308,11 @@ ${deep('Zero Trust: Burg und Graben vergessen', `
 ${deep('VPNs: Tunnel mit Verschlüsselung', `
 <p>Ein VPN kapselt deine Pakete in verschlüsselte Pakete an einen VPN-Server. <strong>IPsec</strong> arbeitet auf Schicht 3 und ist bei Site-to-Site verbreitet. <strong>WireGuard</strong> ist ein modernes, minimales Design (~4 000 Zeilen) mit Curve25519, ChaCha20-Poly1305 und UDP. Für das lokale Netz sieht aller Verkehr wie ein einziger verschlüsselter UDP-Strom zum VPN-Server aus. Mehr in der Lektion <a href="#/learn/vpn">VPNs & WireGuard</a>.</p>`)}
 `,
+    checks: [
+      { after: "nat", q: "Warum werden unaufgeforderte eingehende Verbindungen hinter NAT verworfen?", a: ["NAT verschlüsselt sie", "Es gibt keinen Eintrag, für welches Gerät sie sind", "Der Provider blockt sie"], c: 1, why: "Nur von dir gestarteter Verkehr erzeugt einen Eintrag; deshalb brauchen Server zu Hause Portweiterleitung." },
+      { after: "firewalls", q: "Womit sollte eine gute Firewall-Regelliste enden?", a: ["Alles andere verweigern", "Alles andere erlauben", "Mit nichts"], c: 0, why: "Default Deny: Alles, was nicht ausdrücklich erlaubt ist, wird blockiert." },
+      { after: "threats", q: "Was bremst die Ausbreitung, nachdem ein Gerät gehackt wurde?", a: ["Ein schnellerer Router", "Portscans", "Segmentierung (VLANs, Zero Trust)"], c: 2, why: "Wenn das Kamera-VLAN die Server nicht erreicht, bleibt eine gehackte Kamera ein kleines Problem." },
+    ],
     quiz: [
       { q: 'Was ändert PAT/NAPT in ausgehenden Paketen?', a: ['Nur die Ziel-IP', 'Quell-IP und Quellport', 'Die TTL', 'Nur die MAC-Adresse'], c: 1, why: 'Es schreibt die private Quell-IP:Port auf die öffentliche IP und einen eindeutigen Port um und merkt sich die Zuordnung.' },
       { q: 'Firewall-Regeln werden üblicherweise ausgewertet …', a: ['Zufällig', 'Von unten nach oben', 'Von oben nach unten, die erste passende gewinnt', 'Alle gleichzeitig, die Mehrheit gewinnt'], c: 2, why: 'Die Reihenfolge zählt: Die erste passende Regel entscheidet – deshalb steht Default Deny am Ende.' },
@@ -331,6 +363,12 @@ ${deep('IPv6: 128 Bit und (theoretisch) kein NAT mehr', `
 ${deep('Klassen-Geschichte: warum man noch „Klasse C“ hört', `
 <p>Vor 1993 bestimmten die ersten Bits die Netzgröße: Klasse A (<code>0xxx</code>, /8), Klasse B (<code>10xx</code>, /16), Klasse C (<code>110x</code>, /24). Das verschwendete riesige Blöcke – eine Organisation mit 300 Hosts bekam eine Klasse B mit 65 534. <strong>CIDR</strong> (Classless Inter-Domain Routing) erlaubte Präfixe beliebiger Länge und die <em>Zusammenfassung</em> von Routen, was die Internet-Routingtabelle vor der Explosion bewahrte. „Klasse C“ ist heute nur Umgangssprache für ein /24.</p>`)}
 `,
+    checks: [
+      { after: "what-ip", q: "Wie viele Bits hat eine IPv4-Adresse?", a: ["8", "32", "128"], c: 1, why: "Vier Oktette zu je 8 Bit: 32 Bit. (128 ist IPv6.)" },
+      { after: "net-host", q: "Wie viele Bits sind bei 192.168.1.42/24 der Netzanteil?", a: ["24", "8", "42"], c: 0, why: "/24 bedeutet: Die ersten 24 Bit benennen das Netz, die letzten 8 den Host." },
+      { after: "special", q: "Was ist 127.0.0.1?", a: ["Dein Router", "Der eigene Rechner (Loopback)", "Ein öffentlicher DNS-Server"], c: 1, why: "Der Loopback-Bereich 127.0.0.0/8 bedeutet immer „dieser Rechner“." },
+      { after: "dhcp", q: "Was verteilt DHCP außer einer IP-Adresse?", a: ["Subnetzmaske, Gateway und DNS-Server", "Die MAC-Adresse", "Das WLAN-Passwort"], c: 0, why: "Die Zuteilung enthält alles, was man braucht, um online zu gehen." },
+    ],
     quiz: [
       { q: 'Was ist 11000000 in Dezimal?', a: ['128', '192', '224', '240'], c: 1, why: '128 + 64 = 192.' },
       { q: 'Welche Adresse ist privat?', a: ['8.8.8.8', '172.20.1.5', '172.40.1.5', '193.168.0.1'], c: 1, why: '172.16.0.0/12 umfasst 172.16.x.x – 172.31.x.x; 172.20.1.5 liegt darin.' },
@@ -388,6 +426,11 @@ ${deep('Routenzusammenfassung (Supernetting)', `
          ^^^^^^ 22 gemeinsame Bits →  <span class="k">192.168.0.0/22</span></pre>
 <p>Die globale BGP-Tabelle hat über 1 Million IPv4-Routen; Zusammenfassung verhindert, dass sie noch viel größer ist.</p>`)}
 `,
+    checks: [
+      { after: "masks", q: "Welche Subnetzmaske ist /24?", a: ["255.255.0.0", "255.255.255.0", "255.255.255.255"], c: 1, why: "24 Einsen = drei volle Oktette mit 255, dann 0." },
+      { after: "rules", q: "Wo können /26-Subnetze beginnen?", a: [".0, .64, .128, .192", ".0, .26, .52, .78", "Überall"], c: 0, why: "Ein /26 hat 64 Adressen, also beginnen Subnetze bei Vielfachen von 64." },
+      { after: "why-subnet", q: "Was ist ein guter Grund für Subnetze?", a: ["Gäste, Kameras und Server trennen, mit Firewall dazwischen", "Mehr öffentliche IP-Adressen bekommen", "WLAN schneller machen"], c: 0, why: "Getrennte Subnetze bedeuten kleinere Broadcast-Bereiche und Stellen, an denen man filtern kann." },
+    ],
     quiz: [
       { q: 'Wie viele nutzbare Hosts hat ein /27?', a: ['32', '30', '62', '14'], c: 1, why: '2^(32−27) = 32 Adressen, minus Netz und Broadcast = 30.' },
       { q: 'Wie lautet die Netzadresse von 10.1.1.77/26?', a: ['10.1.1.0', '10.1.1.64', '10.1.1.76', '10.1.1.128'], c: 1, why: '/26-Blöcke sind 64 breit: .0, .64, .128, .192. 77 liegt in .64–.127.' },
@@ -434,6 +477,12 @@ ${deep('Schleifen, Broadcast-Stürme und Spanning Tree', `
 ${deep('ARP-Spoofing – warum das LAN nicht automatisch vertrauenswürdig ist', `
 <p>ARP hat keine Authentifizierung: Jeder kann „<em>192.168.1.1 ist bei aa:bb:cc…</em>“ senden. Ein Angreifer kann Caches vergiften und sich in den Verkehr hängen. Abwehr: <strong>Dynamic ARP Inspection</strong> auf Switches (prüft ARP gegen DHCP-Leases), Port Security – und vor allem Ende-zu-Ende-Verschlüsselung (TLS), sodass ein Mann in der Mitte nur Chiffretext sieht.</p>`)}
 `,
+    checks: [
+      { after: "mac", q: "Wie weit reist eine MAC-Adresse?", a: ["Durchs ganze Internet", "Nur im lokalen Netz", "Nur im Laptop"], c: 1, why: "Router ersetzen den Rahmen bei jedem Hop; MACs verlassen das LAN nie." },
+      { after: "switch", q: "Wie lernt ein Switch, wo ein Gerät steckt?", a: ["Aus der Absender-MAC empfangener Rahmen", "Aus DNS", "Der Admin trägt es ein"], c: 0, why: "Jeder ankommende Rahmen verrät: „Diese MAC wohnt hinter diesem Port.“" },
+      { after: "arp", q: "Du sendest an einen Server außerhalb deines Subnetzes. Wessen MAC fragst du per ARP an?", a: ["Die des Servers", "Die des DNS-Servers", "Die des Standard-Gateways"], c: 2, why: "Der Rahmen geht nur bis zum nächsten Hop, deinem Router; das IP-Paket darin nennt weiterhin den Server." },
+      { after: "hub-switch-router", q: "Welches Gerät verbindet verschiedene IP-Netze und stoppt Broadcasts?", a: ["Hub", "Switch", "Router"], c: 2, why: "Router arbeiten auf Schicht 3 und leiten keine Broadcasts weiter." },
+    ],
     quiz: [
       { q: 'Was macht ein Switch mit einem Rahmen für eine unbekannte Ziel-MAC?', a: ['Verwirft ihn', 'Flutet ihn an alle anderen Ports', 'Schickt ihn an den Router', 'Fragt DNS'], c: 1, why: 'Unbekannter Unicast wird geflutet; die Antwort lehrt den Switch dann, wo diese MAC hängt.' },
       { q: 'Was bildet ARP ab?', a: ['Hostnamen auf IPs', 'IPs auf MAC-Adressen', 'Ports auf Prozesse', 'MACs auf VLANs'], c: 1, why: 'ARP löst eine IPv4-Adresse des nächsten Hops in die MAC auf, die für den Ethernet-Rahmen nötig ist.' },
@@ -497,6 +546,11 @@ ${deep('Dijkstra in Code', `
 ${deep('ECMP, Anycast und wie große Seiten Last verteilen', `
 <p>Sind zwei Wege gleich teuer, nutzen Router <strong>ECMP</strong> (Equal-Cost Multipath) und hashen das 5-Tupel jedes Flows, damit die Pakete einer Verbindung auf einem Weg bleiben (keine Umsortierung). <strong>Anycast</strong> kündigt <em>dasselbe</em> IP-Präfix von vielen Orten an; BGP liefert dich dann automatisch beim nächsten ab – so antworten <code>1.1.1.1</code> und Root-DNS-Server mit einer Adresse aus Hunderten Städten.</p>`)}
 `,
+    checks: [
+      { after: "routers", q: "Wann nutzt ein Router die Route 0.0.0.0/0?", a: ["Für jedes Paket zuerst", "Nur für lokalen Verkehr", "Wenn keine genauere Route passt"], c: 2, why: "Die Standardroute passt auf alles und ist deshalb der letzte Ausweg." },
+      { after: "dynamic", q: "Bei welcher Protokollart kennt jeder Router die ganze Karte?", a: ["Distanzvektor (RIP)", "Link-State (OSPF)", "Statische Routen"], c: 1, why: "Link-State-Router verteilen ihre Verbindungen, dann rechnet jeder Dijkstra auf der ganzen Karte." },
+      { after: "traceroute", q: "Welche Nachricht verrät traceroute jeden Router?", a: ["ICMP „Time Exceeded“", "Eine DNS-Antwort", "Ein TCP-SYN"], c: 0, why: "Wenn die TTL 0 erreicht, meldet sich der Router und zeigt so seine Adresse." },
+    ],
     quiz: [
       { q: 'Es gibt die Routen 10.0.0.0/8, 10.1.0.0/16 und 10.1.2.0/24. Wohin geht 10.1.2.9?', a: ['10.0.0.0/8', '10.1.0.0/16', '10.1.2.0/24', 'Die Default-Route'], c: 2, why: 'Longest-Prefix-Match: /24 ist die spezifischste passende Route.' },
       { q: 'Welchen Algorithmus nutzt OSPF zur Wegberechnung?', a: ['Bellman-Ford', 'Dijkstra', 'Round Robin', 'Spanning Tree'], c: 1, why: 'Link-State-Protokolle wie OSPF und IS-IS nutzen Dijkstras Shortest-Path-First-Algorithmus.' },
@@ -556,6 +610,12 @@ ${deep('Graphentheorie: warum vermaschte Netze überleben', `
 <p>Ein Netz ist ein <strong>Graph</strong> G = (V, E). Ausfallsicherheit hängt am <em>Zusammenhang</em>: Der <strong>Kantenzusammenhang</strong> λ(G) ist die kleinste Zahl an Verbindungen, die man kappen muss, um den Graphen zu teilen. Ein Stern hat λ = 1 (eine Speiche kappen isoliert ein Blatt). Ein Ring hat λ = 2. Ein Vollmaschennetz aus n Knoten hat λ = n − 1.</p>
 <p>Echte Backbones streben λ ≥ 2 zwischen allen Standorten an, oft mit physisch getrennten Glasfaserwegen – zwei Kabel im selben Graben sind eigentlich eine Verbindung, sobald der Bagger kommt.</p>`)}
 `,
+    checks: [
+      { after: "nodes-links", q: "Was sind im Bild vom Straßennetz die Verbindungen?", a: ["Die Häuser", "Die Straßen", "Die Pakete"], c: 1, why: "Häuser sind die Knoten, Straßen die Verbindungen und die Pakete die Daten." },
+      { after: "topologies", q: "Welche Topologie ist billig, zerfällt aber, wenn ein Kabel bricht?", a: ["Bus", "Stern", "Vermascht"], c: 0, why: "Alle Knoten hängen an einem gemeinsamen Kabel, ein Bruch teilt das Netz in zwei Teile." },
+      { after: "lan-wan", q: "Dein Heimnetz ist ein …", a: ["WAN", "LAN", "autonomes System"], c: 1, why: "Es deckt eine Wohnung ab und gehört einer Person: ein Local Area Network." },
+      { after: "packets", q: "Welche Vermittlung reserviert einen festen Weg für das ganze Gespräch?", a: ["Paketvermittlung", "Leitungsvermittlung", "Schichtvermittlung"], c: 1, why: "Alte Telefonnetze reservierten eine eigene Leitung; das Internet teilt Verbindungen mit Paketen." },
+    ],
     quiz: [
       { q: 'Welche Topologie hat in der Mitte einen einzelnen Ausfallpunkt?', a: ['Vermascht', 'Stern', 'Ring', 'Keine davon'], c: 1, why: 'Beim Stern läuft alles über den zentralen Switch/Hub – fällt er aus, sind alle abgeschnitten.' },
       { q: 'Was ist die Kernidee der Paketvermittlung?', a: ['Pro Gespräch wird ein fester Weg reserviert', 'Daten werden in unabhängig weitergeleitete Stücke zerlegt', 'Alle Knoten teilen sich ein Kabel', 'Nur ein Gerät darf gleichzeitig senden'], c: 1, why: 'Jedes Paket trägt sein Ziel und teilt sich Leitungen mit anderem Verkehr; kein Weg wird reserviert.' },
@@ -616,6 +676,11 @@ ${deep('Wo das Modell bricht: Tunnel, TLS und QUIC', `
 <p>Schichten sind ein Modell, kein Gesetz. Ein VPN steckt ein ganzes IP-Paket <em>in</em> ein anderes IP-Paket (Schicht 3 in Schicht 3). TLS sitzt unbequem zwischen Transport und Anwendung. <strong>QUIC</strong> (genutzt von HTTP/3) baut Zuverlässigkeit und Verschlüsselung im Userspace über UDP – und verwischt die Schichten 4–7. VXLAN transportiert Layer-2-Ethernet-Rahmen in UDP, damit Rechenzentren LANs über geroutete Netze spannen können.</p>
 <p>Die nützliche Lehre: Denk bei jedem Protokoll an <em>„was braucht es von unten, was bietet es nach oben“</em>, nicht an das Kästchen, in das es passt.</p>`)}
 `,
+    checks: [
+      { after: "why-layers", q: "Was ist der große Vorteil von Schichten?", a: ["Eine Schicht lässt sich austauschen, ohne die anderen anzufassen", "Die Daten werden kleiner", "Man braucht weniger Geräte"], c: 0, why: "WLAN kann Ethernet unter IP ersetzen, ohne dass sich darüber etwas ändert." },
+      { after: "models", q: "Nach welchem Modell läuft das Internet tatsächlich?", a: ["OSI mit 7 Schichten", "TCP/IP mit 4 Schichten", "Eine einzige Schicht"], c: 1, why: "OSI ist das gemeinsame Vokabular („Schicht 7“), die Protokolle folgen aber dem TCP/IP-Modell mit 4 Schichten." },
+      { after: "encapsulation", q: "Wie heißt die Dateneinheit auf der Vermittlungsschicht?", a: ["Rahmen (Frame)", "Paket", "Segment"], c: 1, why: "Schicht 3 transportiert Pakete mit IP-Adressen; Rahmen gehören zu Schicht 2, Segmente zu Schicht 4." },
+    ],
     quiz: [
       { q: 'Auf welcher Schicht treffen Router ihre Weiterleitungsentscheidungen?', a: ['Schicht 2 – Sicherung', 'Schicht 3 – Vermittlung', 'Schicht 4 – Transport', 'Schicht 7 – Anwendung'], c: 1, why: 'Router lesen die IP-Zieladresse (Vermittlungsschicht), um den nächsten Hop zu wählen.' },
       { q: 'Wie heißt die PDU auf der Sicherungsschicht?', a: ['Segment', 'Paket', 'Rahmen (Frame)', 'Bit'], c: 2, why: 'Schicht 2 transportiert Rahmen, adressiert mit MAC-Adressen.' },
@@ -663,6 +728,11 @@ ${deep('Fehlererkennung: Parität, Prüfsummen und CRC', `
 <p>Rauschen kippt Bits. Jede Schicht fügt Redundanz hinzu, um Fehler zu <em>erkennen</em>: Ethernet hängt eine 32-Bit-<strong>CRC</strong> (zyklische Redundanzprüfung) an – eine Polynomdivision über den Rahmen, die alle Fehlerbursts bis 32 Bit findet. IP und TCP nutzen eine einfachere 16-Bit-Einerkomplement-Prüfsumme. Beschädigte Rahmen werden stillschweigend verworfen; höhere Schichten (wie TCP) müssen das bemerken und neu senden.</p>
 <p>Manche Leitungen gehen weiter mit <strong>Vorwärtsfehlerkorrektur</strong> (FEC) – genug Redundanz, um Fehler ohne Neusendung zu <em>reparieren</em>. Unverzichtbar für 400G-Optik und Raumsonden.</p>`)}
 `,
+    checks: [
+      { after: "signals", q: "Was ist die Schwäche von NRZ?", a: ["Lange Folgen gleicher Bits haben keine Wechsel, die Takte laufen auseinander", "Es braucht vier Spannungsstufen", "Es funktioniert nur auf Glasfaser"], c: 0, why: "Ohne Pegelwechsel kann der Empfänger nicht mehr zählen, wie viele Bits vorbeikamen." },
+      { after: "media", q: "Welches Medium ist unempfindlich gegen elektromagnetische Störungen?", a: ["Kupferkabel (Twisted Pair)", "Glasfaser", "WLAN"], c: 1, why: "Glasfaser überträgt Licht statt Strom, Motoren und Funkstörungen können ihr nichts anhaben." },
+      { after: "sharing", q: "Was macht klassisches Ethernet nach einer Kollision?", a: ["Wartet eine zufällige Zeit und versucht es erneut", "Verwirft die Daten endgültig", "Wechselt auf Funk"], c: 0, why: "CSMA/CD: horchen, senden und bei einer Kollision eine zufällige Zeit warten." },
+    ],
     quiz: [
       { q: 'Warum macht Manchester-Codierung die Taktrückgewinnung leicht?', a: ['Sie nutzt vier Spannungsstufen', 'Jedes Bit enthält einen Wechsel', 'Sie sendet nie Nullen', 'Sie läuft nur über Glasfaser'], c: 1, why: 'Der garantierte Wechsel in der Bitmitte lässt den Empfänger seine Uhr bei jedem Bit neu synchronisieren.' },
       { q: 'Welches Zugriffsverfahren nutzt WLAN?', a: ['CSMA/CD', 'CSMA/CA', 'Token Passing', 'Leitungsvermittlung'], c: 1, why: 'Funkgeräte erkennen Kollisionen beim Senden nicht, also vermeidet WLAN sie (Collision Avoidance) und nutzt ACKs.' },
@@ -722,6 +792,12 @@ ${deep('Das Hidden-Node-Problem und RTS/CTS', `
 ${deep('WLAN-Sicherheit: WEP → WPA2 → WPA3', `
 <p><strong>WEP</strong> war in Minuten geknackt. <strong>WPA2-PSK</strong> nutzt einen 4-Wege-Handshake – aber wer ihn mitschneidet, kann das Passwort offline erraten (Wörterbuchangriff). <strong>WPA3-SAE</strong> nutzt einen passwortauthentifizierten Schlüsselaustausch (Dragonfly), der Offline-Raten verhindert und Forward Secrecy bietet. Firmennetze nutzen <strong>802.1X</strong> mit persönlichem Login über einen RADIUS-Server statt eines gemeinsamen Passworts.</p>`)}
 `,
+    checks: [
+      { after: "radio", q: "Was teilt dein WLAN mit Nachbarn, Mikrowellen und Bluetooth?", a: ["Den Funkkanal in der Luft", "Seine IP-Adresse", "Sein Passwort"], c: 0, why: "Funk ist ein geteiltes Medium: Alle auf denselben Frequenzen müssen sich abwechseln." },
+      { after: "signal", q: "Was zählt mehr als die reine Signalstärke?", a: ["Der SNR: wie weit das Signal über dem Rauschen liegt", "Der Netzwerkname", "Die Router-Marke"], c: 0, why: "Ein starkes Signal in lauter Umgebung bleibt schwer verständlich; der SNR entscheidet über das Tempo." },
+      { after: "bands", q: "Welches Band reicht am weitesten durch Wände?", a: ["2,4 GHz", "5 GHz", "6 GHz"], c: 0, why: "Niedrigere Frequenzen kommen besser durch Wände, sind aber langsamer und voller." },
+      { after: "joining", q: "Welcher Schritt erzeugt die Schlüssel, ohne das Passwort zu senden?", a: ["Nach Beacons suchen", "Der 4-Wege-Handshake", "DHCP"], c: 1, why: "Beide Seiten beweisen, dass sie das Passwort kennen, und leiten daraus frische Schlüssel ab." },
+    ],
     quiz: [
       { q: 'Welche 2,4-GHz-Kanäle überlappen sich nicht?', a: ['1, 2, 3', '1, 6, 11', '1, 7, 13', 'Alle'], c: 1, why: 'Jeder Kanal ist ~20 MHz breit, aber nur 5 MHz versetzt – daher stören sich nur 1, 6 und 11 nicht.' },
       { q: 'Welcher RSSI-Wert ist das stärkste Signal?', a: ['−85 dBm', '−70 dBm', '−45 dBm', '−95 dBm'], c: 2, why: 'dBm-Werte näher an null sind stärker; −45 dBm ist hervorragend.' },
@@ -772,6 +848,12 @@ ${deep('Der IPv6-Header: einfacher und schneller', `
 | <span class="s">Quelladresse (128 Bit)</span>                      |
 | <span class="s">Zieladresse (128 Bit)</span>                       |</pre>`)}
 `,
+    checks: [
+      { after: "why6", q: "Warum gibt es IPv6?", a: ["IPv4 ist zu langsam", "IPv4 sind die Adressen ausgegangen", "IPv4 hat keine Verschlüsselung"], c: 1, why: "4,3 Milliarden IPv4-Adressen reichten nicht; NAT hat sie nur gestreckt." },
+      { after: "notation", q: "Warum ist 2001::1::2 ungültig?", a: ["Zu viele Ziffern", "IPv6 kennt keine 1", ":: darf nur einmal vorkommen"], c: 2, why: "Bei zwei :: wüsste niemand, wie viele Nullgruppen jedes davon verbirgt." },
+      { after: "types", q: "Welche Adressen beginnen mit fe80:: und werden nie geroutet?", a: ["Link-local", "Global Unicast", "Multicast"], c: 0, why: "Jede IPv6-Schnittstelle hat eine Link-local-Adresse nur für ihr eigenes Segment." },
+      { after: "slaac", q: "Wie bekommt ein IPv6-Host ohne DHCP-Server eine Adresse?", a: ["Er fragt DNS", "Der Router verkündet das Präfix, den Rest baut der Host selbst", "Er kopiert die des Nachbarn"], c: 1, why: "SLAAC: Das Präfix kommt aus dem Router Advertisement, die Interface-ID erzeugt der Host." },
+    ],
     quiz: [
       { q: 'Was ist die korrekte Kurzform von 2001:0db8:0000:0000:0001:0000:0000:0001?', a: ['2001:db8::1::1', '2001:db8::1:0:0:1', '2001:db8:0:0:1::1', '2001:db8::10:0:1'], c: 1, why: 'Beide Nullfolgen sind 2 Gruppen lang; die erste bekommt das ::, die zweite bleibt als 0:0.' },
       { q: 'Welche IPv6-Funktion ersetzt ARP?', a: ['DHCPv6', 'Neighbor Discovery (ICMPv6)', 'Happy Eyeballs', 'NAT64'], c: 1, why: 'Neighbor Discovery findet Link-Layer-Adressen mit ICMPv6-Multicast-Nachrichten.' },
@@ -816,6 +898,12 @@ ${deep('VLAN-Hopping und warum natives VLAN 1 gefährlich ist', `
 ${deep('Rechenzentren: ganz ohne STP', `
 <p>Moderne Rechenzentren wollen nicht die Hälfte ihrer Links blockieren. Sie nutzen ein <strong>Leaf-Spine</strong>-Design mit gerouteten Layer-3-Links überall und <strong>ECMP</strong>, um alle Wege gleichzeitig zu nutzen. Mandanten bekommen isolierte Netze über Overlays wie <strong>VXLAN</strong>, das Layer-2-Rahmen in UDP verpackt – mit einer 24-Bit-ID, also 16 Millionen Segmenten statt 4094 VLANs.</p>`)}
 `,
+    checks: [
+      { after: "vlan", q: "Wie erreichen Geräte in VLAN 10 Geräte in VLAN 20?", a: ["Direkt über den Switch", "Über einen Router oder Layer-3-Switch", "Überhaupt nie"], c: 1, why: "VLANs sind getrennte Broadcast-Bereiche; dazwischen braucht es Routing, und genau dort sitzt die Firewall." },
+      { after: "trunks", q: "Was transportiert ein Trunk-Port?", a: ["Viele VLANs, jeder Rahmen mit seiner VLAN-ID markiert", "Genau ein VLAN", "Nur Broadcasts"], c: 0, why: "Das 802.1Q-Tag sagt dem nächsten Switch, zu welchem VLAN ein Rahmen gehört." },
+      { after: "loops", q: "Warum legt eine Schleife ein Switch-Netz in Sekunden lahm?", a: ["Ethernet-Rahmen haben keine TTL, Broadcasts kreisen ewig", "Switches überhitzen", "IP-Adressen gehen aus"], c: 0, why: "Jeder Switch flutet jede Kopie erneut: ein Broadcast-Sturm." },
+      { after: "stp", q: "Welcher Switch wird STP-Root-Bridge?", a: ["Der mit den meisten Ports", "Der mit der niedrigsten Bridge-ID", "Der neueste"], c: 1, why: "Bridge-ID = Priorität + MAC; die niedrigste gewinnt." },
+    ],
     quiz: [
       { q: 'Warum verursacht eine Schleife zwischen Switches einen Broadcast-Sturm?', a: ['Switches haben zu wenig Speicher', 'Ethernet-Rahmen haben keine TTL, Kopien kreisen und vervielfachen sich endlos', 'VLAN-Tags werden beschädigt', 'IP-Adressen kollidieren'], c: 1, why: 'Ohne Hop-Limit kreisen geflutete Broadcasts endlos, und jeder Switch fügt weitere Kopien hinzu.' },
       { q: 'Was trägt ein 802.1Q-Tag?', a: ['Die IP-Adresse', 'Eine 12-Bit-VLAN-ID', 'Die TTL', 'Die MAC-Tabelle'], c: 1, why: 'Das 4-Byte-Tag enthält Prioritätsbits und eine 12-Bit-VLAN-ID (1–4094).' },
@@ -867,6 +955,11 @@ ${deep('Warum Weiterleiten SPF bricht, DKIM aber nicht', `
 ${deep('Transportverschlüsselung: STARTTLS und MTA-STS', `
 <p>SMTP zwischen Servern wechselt per <code>STARTTLS</code> zu TLS – aber nur <em>opportunistisch</em>: Ein Angreifer in der Mitte kann das STARTTLS-Angebot entfernen und Klartext erzwingen. Mit <strong>MTA-STS</strong> veröffentlicht eine Domain „nutze für meinen MX immer TLS mit gültigem Zertifikat“, und <strong>TLS-RPT</strong> meldet Fehler. Ende-zu-Ende-Verschlüsselung (S/MIME, PGP) ist eine eigene Ebene, die den Inhalt sogar vor den Mailservern schützt.</p>`)}
 `,
+    checks: [
+      { after: "flow", q: "Über welchen Port gibt dein Mailprogramm Mails bei deinem Anbieter ab?", a: ["25", "587", "993"], c: 1, why: "587 ist die Einlieferung (nach Login); 25 ist Server zu Server, 993 ist IMAP zum Lesen." },
+      { after: "smtp", q: "Was prüft SMTP selbst an der Absenderadresse?", a: ["Nichts", "Das Passwort", "Die DKIM-Signatur"], c: 0, why: "Jeder kann jeden Absender behaupten. Deshalb gibt es SPF, DKIM und DMARC." },
+      { after: "auth", q: "Wo findet der empfangende Server den öffentlichen DKIM-Schlüssel?", a: ["In der E-Mail selbst", "Im DNS der Absender-Domain", "Beim Provider des Empfängers"], c: 1, why: "Er steht unter selector._domainkey.domain, so kann jeder die Signatur prüfen." },
+    ],
     quiz: [
       { q: 'Welcher DNS-Eintrag sagt Servern, wohin Mail für eine Domain zugestellt wird?', a: ['A', 'MX', 'PTR', 'SOA'], c: 1, why: 'MX-Einträge (Mail eXchanger) listen die Server, die Mail für die Domain annehmen, mit Prioritäten.' },
       { q: 'Was prüft SPF?', a: ['Die Signatur der Nachricht', 'Ob die sendende IP für die Domain senden darf', 'Die Rechtschreibung im Betreff', 'Ob das Postfach existiert'], c: 1, why: 'SPF vergleicht die verbundene IP mit der Liste im TXT-Eintrag der Domain.' },
@@ -922,6 +1015,12 @@ ${deep('Split Tunnel, MTU und DNS-Lecks', `
 <li><strong>DNS-Leck</strong>: Fragt dein Gerät weiterhin den DNS-Server des Cafés, sieht jeder, welche Seiten du nachschlägst – obwohl der Verkehr getunnelt ist. Ein guter VPN-Client leitet auch DNS durch den Tunnel.</li>
 </ul>`)}
 `,
+    checks: [
+      { after: "tunnel", q: "Was sehen die Netze zwischen dir und dem VPN-Server?", a: ["Jede Website, die du besuchst", "Verschlüsselte Pakete an einen VPN-Server", "Gar nichts"], c: 1, why: "Das innere Paket steckt verschlüsselt im äußeren." },
+      { after: "sees", q: "Wer sieht mit VPN jetzt das, was vorher dein Provider sah?", a: ["Niemand", "Die Websites", "Der VPN-Anbieter"], c: 2, why: "Ein VPN verschiebt das Vertrauen, es schafft es nicht ab." },
+      { after: "uses", q: "Zwei Büros dauerhaft verbunden, ihre LANs wirken wie eines: welcher VPN-Typ?", a: ["Site-to-Site", "Remote Access", "Privatsphäre-VPN"], c: 0, why: "Die Router halten einen dauerhaften Tunnel; kein einzelner Nutzer verbindet sich." },
+      { after: "wireguard", q: "Was legt AllowedIPs in einer WireGuard-Konfiguration fest?", a: ["Welche Nutzer sich anmelden dürfen", "Welche Adressen hinter einem Peer liegen", "Welche Websites gesperrt sind"], c: 1, why: "Es entscheidet, welcher Verkehr zu welchem Peer durch den Tunnel geht." },
+    ],
     quiz: [
       { q: 'Mit Full-Tunnel-VPN im Café-WLAN – was sieht das Café-Netz?', a: ['Jede Seite, die du besuchst', 'Verschlüsselten Verkehr zum VPN-Server', 'Deine Passwörter', 'Gar nichts, nicht einmal Verkehr'], c: 1, why: 'Alles steckt in verschlüsselten Paketen an den VPN-Server; nur dieses Ziel ist sichtbar.' },
       { q: 'Welchen Port und Transport nutzt WireGuard standardmäßig?', a: ['TCP 443', 'UDP 51820', 'UDP 500', 'TCP 1194'], c: 1, why: 'WireGuard läuft über UDP, üblicherweise auf Port 51820.' },
@@ -984,6 +1083,11 @@ ${deep('Netzwerk-Namespaces: So bekommen Container ihr eigenes Netz', `
 <span class="k">$</span> sudo ip link set veth1 netns lab                  <span class="c"># ein Ende in den Namespace stecken</span>
 <span class="k">$</span> sudo ip netns exec lab ip addr                     <span class="c"># einen Befehl darin ausführen</span></pre>`)}
 `,
+    checks: [
+      { after: "ip", q: "Welcher Befehl beantwortet „Welchen Weg nähme ein Paket an 1.1.1.1?“", a: ["ip route get 1.1.1.1", "ip neigh", "ip -br addr"], c: 0, why: "Er schlägt die Route nach, die der Kernel tatsächlich nehmen würde, mit Gateway und Absenderadresse." },
+      { after: "ss", q: "Ein Dienst lauscht auf 0.0.0.0:22. Wer erreicht ihn?", a: ["Jeder, der den Rechner übers Netz erreicht", "Nur der Rechner selbst", "Niemand"], c: 0, why: "0.0.0.0 heißt jede Schnittstelle; 127.0.0.1 hieße nur lokale Programme." },
+      { after: "toolbox", q: "Mit welchem Werkzeug prüfst du, ob ein TCP-Port offen ist?", a: ["dig", "ping", "nc -zv host 443"], c: 2, why: "netcat versucht eine TCP-Verbindung; ping kennt gar keine Ports." },
+    ],
     quiz: [
       { q: 'Welcher Befehl zeigt die Linux-Routing-Tabelle?', a: ['ip addr', 'ip route', 'ss -t', 'dig'], c: 1, why: '`ip route` listet die Routen auf, einschließlich des Standard-Gateways.' },
       { q: '`ss -tulpn` zeigt einen Dienst auf 127.0.0.1:5432. Wer kann sich verbinden?', a: ['Jeder im Internet', 'Nur Programme auf demselben Rechner', 'Nur das lokale Subnetz', 'Niemand, er ist geschlossen'], c: 1, why: '127.0.0.1 ist die Loopback-Adresse: Nur lokale Prozesse erreichen sie.' },
@@ -1031,6 +1135,12 @@ ${deep('iBGP, Route Reflectors und Anycast', `
 <p><strong>eBGP</strong> läuft zwischen AS; <strong>iBGP</strong> verteilt die gelernten Routen an alle Grenzrouter innerhalb eines AS. Weil iBGP Routen nicht zwischen internen Nachbarn weitergibt, setzen große Netze <strong>Route Reflectors</strong> statt eines Vollvermaschung ein.</p>
 <p><strong>Anycast</strong> nutzt BGP mit Absicht: Viele Rechenzentren kündigen dasselbe Präfix an (zum Beispiel 1.1.1.1), und jeder Nutzer wird zum nächstgelegenen geleitet. DNS-Root-Server und CDNs funktionieren so.</p>`)}
 `,
+    checks: [
+      { after: "as", q: "Was ist ein autonomes System?", a: ["Ein selbstfahrender Router", "Ein Netz unter einer Organisation, mit eigener AS-Nummer", "Eine Art IP-Adresse"], c: 1, why: "Das Internet besteht aus rund 75 000 davon, verbunden über BGP." },
+      { after: "announce", q: "Wie verhindert der AS-Pfad Schleifen?", a: ["Ein Router verwirft Routen, die schon seine eigene AS-Nummer enthalten", "Routen verfallen nach 10 Sekunden", "Nur ein AS darf ankündigen"], c: 0, why: "Sieht er sich selbst im Pfad, ist die Route schon im Kreis gelaufen." },
+      { after: "choose", q: "Worauf schaut BGP bei der Pfadwahl zuerst?", a: ["Die schnellste Leitung", "Den kürzesten AS-Pfad", "Local Preference, die geschäftliche Wahl des Betreibers"], c: 2, why: "BGP entscheidet zuerst nach Richtlinien; die Länge des AS-Pfads kommt erst danach." },
+      { after: "money", q: "Zwei Netze tauschen den Verkehr ihrer Kunden kostenlos aus. Wie heißt das?", a: ["Peering", "Transit", "Route Leak"], c: 0, why: "Transit ist bezahlter Zugang zum ganzen Internet; Peering ein kostenloser Austausch, oft an einem Internet-Knoten." },
+    ],
     quiz: [
       { q: 'Was verbindet BGP?', a: ['Hosts innerhalb eines LANs', 'Autonome Systeme', 'Switch-Ports', 'DNS-Server mit Resolvern'], c: 1, why: 'BGP ist das Routing-Protokoll zwischen autonomen Systemen, also zwischen unabhängigen Netzen.' },
       { q: 'Ein Angreifer kündigt 203.0.113.0/24 an, das Opfer 203.0.113.0/22. Wohin geht Verkehr an 203.0.113.10?', a: ['Zum Opfer, es war zuerst da', 'Zum Angreifer: Das spezifischere Präfix gewinnt', 'Er wird gleichmäßig aufgeteilt', 'Nirgendwohin, die Routen heben sich auf'], c: 1, why: 'Router nutzen den längsten Präfix-Treffer, also schlägt das /24 das /22. Deshalb funktionieren Hijacks mit spezifischeren Präfixen.' },
@@ -1077,6 +1187,13 @@ services:
 ${deep('Wie ein Service wirklich funktioniert: kube-proxy', `
 <p>Eine ClusterIP existiert auf keiner Schnittstelle. <strong>kube-proxy</strong> (oder eBPF bei Cilium) schreibt auf jedem Knoten NAT-Regeln: Ein Paket an 10.96.12.7:5432 wird auf eine der echten Pod-IPs umgeschrieben, zufällig ausgewählt. Die Service-IP ist ein Versprechen, das Firewall-Regeln einlösen.</p>`)}
 `,
+    checks: [
+      { after: "docker", q: "Was ist localhost in einem Docker-Container?", a: ["Der Host-Rechner", "Der Container selbst", "Der Docker Hub"], c: 1, why: "Jeder Container hat einen eigenen Netzwerk-Namespace, localhost ist also nur der Container." },
+      { after: "ports", q: "Wie veröffentlichst du einen Datenbank-Port so, dass nur der Host ihn erreicht?", a: ["-p 5432:5432", "-p 127.0.0.1:5432:5432", "-p 0.0.0.0:5432"], c: 1, why: "Die Bindung an 127.0.0.1 hält ihn vom Netz fern; ein einfaches -p veröffentlicht auf allen Schnittstellen." },
+      { after: "dns", q: "Brauchen Container im selben Compose-Netz veröffentlichte Ports, um miteinander zu sprechen?", a: ["Nein, sie erreichen sich direkt über den Namen", "Ja, immer", "Nur für Datenbanken"], c: 0, why: "Veröffentlichen braucht man nur für Verkehr von außerhalb des Hosts." },
+      { after: "k8s", q: "Warum spricht man Kubernetes-Pods nicht über ihre IP an?", a: ["Pods haben keine IP", "Es ist verboten", "Pods kommen und gehen und wechseln ihre IP"], c: 2, why: "Deshalb stellt ein Service eine feste IP und einen Namen davor." },
+      { after: "ingress", q: "Was ist die Firewall zwischen Pods?", a: ["Ingress", "NetworkPolicy", "ClusterIP"], c: 1, why: "Eine NetworkPolicy legt fest, welche Pods mit welchen auf welchen Ports sprechen dürfen." },
+    ],
     quiz: [
       { q: 'Was macht `docker run -p 8080:80 nginx`?', a: ['Container-Port 8080 auf Host-Port 80', 'Host-Port 8080 wird an Container-Port 80 weitergeleitet', 'Öffnet beide Ports am Internet-Router', 'Begrenzt nginx auf 80 Verbindungen'], c: 1, why: 'Das Format ist host:container, also leitet Port 8080 des Hosts an Port 80 im Container weiter.' },
       { q: 'Wie erreicht der Web-Container in Docker Compose den Datenbank-Service `db`?', a: ['Nur über einen veröffentlichten Port auf dem Host', 'Über den Namen db im gemeinsamen Netz', 'Über 127.0.0.1', 'Ohne Kubernetes gar nicht'], c: 1, why: 'Eigene Netzwerke haben eingebautes DNS, Service-Namen werden zu Container-IPs aufgelöst.' },
@@ -1116,6 +1233,12 @@ ${warn('Der klassische Cloud-Einbruch ist kein raffinierter Hack, sondern eine S
 ${deep('Adressbereiche planen', `
 <p>Wähle VPC-Bereiche, die sich nicht mit deinem Büro oder anderen VPCs überschneiden, die du irgendwann verbinden könntest: Überlappende Bereiche lassen sich nicht zueinander routen. Lass Platz: ein /16 pro VPC, aufgeteilt in /20- oder /24-Subnetze, ist üblich. Die Cloud reserviert in jedem Subnetz ein paar Adressen (AWS: die ersten vier und die letzte).</p>`)}
 `,
+    checks: [
+      { after: "vpc", q: "Was ist eine VPC?", a: ["Dein eigenes abgeschottetes Netz in der Cloud", "Ein virtueller Server", "Eine Regel der Cloud-Firewall"], c: 0, why: "Du wählst ihren Adressbereich und baust alles darin auf." },
+      { after: "subnets", q: "Wo liegen Datenbanken typischerweise?", a: ["Öffentliches Subnetz", "Privates Subnetz mit NAT", "Isoliertes Subnetz nur mit lokaler Route"], c: 2, why: "Datenbanken brauchen gar kein Internet; nur die App-Server sprechen mit ihnen." },
+      { after: "gateways", q: "Welches Gateway gibt Instanzen mit öffentlicher IP Internet in beide Richtungen?", a: ["NAT-Gateway", "Internet-Gateway", "Transit-Gateway"], c: 1, why: "Das NAT-Gateway erlaubt nur ausgehend; das Internet-Gateway geht in beide Richtungen." },
+      { after: "sg", q: "Was ist der klassische Sicherheitsfehler in der Cloud?", a: ["Eine Security Group, die SSH oder einen Datenbank-Port für 0.0.0.0/0 öffnet", "Zu viele Subnetze", "Ein NAT-Gateway nutzen"], c: 0, why: "Erlaube nur das Nötige, am besten mit Verweis auf andere Security Groups." },
+    ],
     quiz: [
       { q: 'Was macht ein Subnetz in einer VPC „öffentlich“?', a: ['Sein Name', 'Eine Route 0.0.0.0/0 zu einem Internet-Gateway', 'Ein /24-Präfix', 'Ein laufender Webserver'], c: 1, why: 'Öffentlich heißt: Die Routing-Tabelle des Subnetzes schickt Internetverkehr an das Internet-Gateway.' },
       { q: 'App-Server in einem privaten Subnetz sollen Updates laden, aber nicht aus dem Internet erreichbar sein. Was brauchen sie?', a: ['Eine Route zum Internet-Gateway', 'Eine Route zum NAT-Gateway', 'Je eine öffentliche IP', 'Ein größeres Subnetz'], c: 1, why: 'Ein NAT-Gateway erlaubt ausgehende Verbindungen und blockiert unaufgeforderte eingehende.' },

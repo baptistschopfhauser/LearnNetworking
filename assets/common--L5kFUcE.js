@@ -1,4 +1,4 @@
-import{o as tc}from"./core-CcLJm-Ly.js";import"./sfx-BVSXs3sx.js";/**
+import{o as tc}from"./core-ChOdN3dN.js";import"./sfx-BVSXs3sx.js";/**
  * @license
  * Copyright 2010-2024 Three.js Authors
  * SPDX-License-Identifier: MIT

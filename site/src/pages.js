@@ -211,9 +211,10 @@ export function learn(app) {
 /* ======================================================================
    MODULE
    ====================================================================== */
-export function module(app, id) {
+export function module(app, id, all = false) {
   const m = moduleById(id);
   if (!m) return notFound(app);
+  if (!all) return lessonSteps(app, m);
   const idx = MODULES.indexOf(m);
   const prev = MODULES[idx - 1], next = MODULES[idx + 1];
   const lvl = LEVELS.find((l) => l.id === m.level);
@@ -221,7 +222,7 @@ export function module(app, id) {
     <div class="module-hero" style="background:radial-gradient(800px 300px at 20% 0%, ${m.color}18, transparent 70%)"><div class="wrap">
       <div class="crumbs"><a href="#/learn">${tr('Learn', 'Lernen')}</a><span>/</span><span>${lvl.name}</span><span>/</span><span style="color:var(--text)">${tr('Module', 'Lektion')} ${idx + 1}</span></div>
       <div style="display:flex;gap:20px;align-items:center;flex-wrap:wrap"><span style="font-size:3rem">${m.icon}</span><div><h1 style="font-size:clamp(2rem,4.5vw,3.4rem);margin:0">${esc(m.title)}</h1><p class="lead" style="margin:8px 0 0">${esc(m.summary)}</p></div></div>
-      <div class="btn-row" style="margin-top:20px"><span class="tag">${m.minutes} min</span><span class="tag mint">${(m.body.match(/data-widget/g) || []).length} ${tr('interactive labs', 'interaktive Labs')}</span><span class="tag violet">${(m.body.match(/deep-dive/g) || []).length} ${tr('deep dives', 'Vertiefungen')}</span>${store.isDone(m.id) ? `<span class="tag mint">✓ ${tr('completed', 'abgeschlossen')}</span>` : ''}</div>
+      <div class="btn-row" style="margin-top:20px"><span class="tag">${m.minutes} min</span><span class="tag mint">${(m.body.match(/data-widget/g) || []).length} ${tr('interactive labs', 'interaktive Labs')}</span><span class="tag violet">${(m.body.match(/deep-dive/g) || []).length} ${tr('deep dives', 'Vertiefungen')}</span>${store.isDone(m.id) ? `<span class="tag mint">✓ ${tr('completed', 'abgeschlossen')}</span>` : ''}<a class="btn small ghost" href="#/learn/${m.id}">${tr('Step by step', 'Schritt für Schritt')} →</a></div>
     </div></div>
     <div class="wrap module-layout">
       <aside class="toc" id="toc"></aside>
@@ -247,7 +248,108 @@ export function module(app, id) {
   }));
   dds.forEach((d, i) => d.addEventListener('toggle', () => { if (d.open) store.award(`deep-${m.id}-${i}`, 5, tr('Deep dive opened', 'Vertiefung geöffnet')); }));
   mountWidgets(content);
+  stackTables(content);
   renderQuiz($('#quiz-body', app), m);
+}
+
+/** Phones: tables become stacked cards; each cell gets its column name as a label (no sideways scrolling). */
+function stackTables(root) {
+  $$('table.tbl', root).forEach((tb) => {
+    const rows = [...tb.rows], head = [...rows[0].cells].map((c) => c.textContent.trim());
+    if (rows[0].cells[0]?.tagName !== 'TH') return;
+    rows[0].classList.add('tbl-head');
+    rows.slice(1).forEach((r) => [...r.cells].forEach((c, i) => c.setAttribute('data-label', head[i] || '')));
+    tb.classList.add('stack');
+  });
+}
+
+/* ---------- step-by-step lesson: one section per screen, short checks in between, quiz at the end ---------- */
+export function lessonPlan(m) {
+  const [main, ...deep] = m.body.split(/(?=<details class="deep-dive")/);
+  const secs = main.split(/(?=<h2 )/).filter((s) => s.trim());
+  if (secs.length > 1 && !secs[0].startsWith('<h2')) secs.splice(0, 2, secs[0] + secs[1]); // intro text joins the first section
+  const steps = [];
+  secs.forEach((html) => {
+    steps.push({ kind: 'read', html });
+    const sid = html.match(/<h2 id="([^"]+)"/)?.[1];
+    (m.checks || []).forEach((c, ci) => { if (c.after === sid) steps.push({ kind: 'check', q: c, card: `c:${m.id}:${ci}` }); });
+  });
+  if (deep.length) steps.push({ kind: 'read', deep: true, html: `<h2>${tr('Deep dives (optional)', 'Vertiefungen (optional)')}</h2><p>${tr('Extra background for the curious. Open what interests you, or just continue.', 'Extra-Hintergrund für Neugierige. Öffne, was dich interessiert, oder mach einfach weiter.')}</p>${deep.join('')}` });
+  m.quiz.forEach((q, qi) => steps.push({ kind: 'quiz', q, qi, card: `q:${m.id}:${qi}` }));
+  steps.push({ kind: 'end' });
+  return steps;
+}
+
+function lessonSteps(app, m) {
+  const steps = lessonPlan(m);
+  const idx = MODULES.indexOf(m), next = MODULES[idx + 1];
+  const st = store.get();
+  st.pos ||= {}; // older saves have no pos
+  // resume where the learner left off; quiz answers aren't kept, so a quiz restarts at its first question
+  let i = st.pos[m.id] || 0;
+  if (!steps[i] || steps[i].kind === 'end') i = 0;
+  else if (steps[i].kind === 'quiz') i = steps.findIndex((s) => s.kind === 'quiz');
+  const quizOk = {};
+  document.body.classList.add('in-lesson');
+  onCleanup(() => document.body.classList.remove('in-lesson'));
+  app.innerHTML = `<div class="ls wrap">
+    <div class="ls-top"><a class="ls-x" href="#/learn" aria-label="${tr('Close lesson', 'Lektion schließen')}">✕</a><div class="ls-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${steps.length - 1}"><div></div></div><a class="ls-all" href="#/learn/${m.id}/all">${tr('Show all', 'Alles anzeigen')}</a></div>
+    <article class="prose ls-body" id="ls-body" aria-live="polite"></article>
+  </div>
+  <div class="ls-foot" id="ls-foot"></div>`;
+  const body = $('#ls-body', app), foot = $('#ls-foot', app), bar = $('.ls-bar', app);
+
+  const footNav = (label = tr('Continue', 'Weiter')) => {
+    foot.className = 'ls-foot';
+    foot.innerHTML = `<div class="ls-foot-in">${i > 0 && steps[i - 1].kind === 'read' && steps[i].kind === 'read' ? `<button class="btn ghost" id="ls-back" aria-label="${tr('Back', 'Zurück')}">←</button>` : '<span></span>'}<button class="btn" id="ls-next">${label}</button></div>`;
+    $('#ls-next', foot).onclick = () => go(i + 1);
+    const b = $('#ls-back', foot); if (b) b.onclick = () => go(i - 1);
+  };
+
+  function go(n) {
+    i = Math.max(0, Math.min(n, steps.length - 1));
+    st.pos[m.id] = steps[i].kind === 'end' ? 0 : i;
+    store.save();
+    bar.firstElementChild.style.width = `${(i / (steps.length - 1)) * 100}%`;
+    bar.setAttribute('aria-valuenow', i);
+    const s = steps[i];
+    window.scrollTo(0, 0);
+    if (s.kind === 'read') {
+      body.innerHTML = (i === 0 ? `<div class="ls-hero"><span class="ls-icon">${m.icon}</span><div><h1>${esc(m.title)}</h1><p class="lead">${esc(m.summary)}</p></div></div>` : '') + s.html;
+      mountWidgets(body); stackTables(body);
+      $$('details.deep-dive', body).forEach((d, di) => d.addEventListener('toggle', () => { if (d.open) store.award(`deep-${m.id}-${di}`, 5, tr('Deep dive opened', 'Vertiefung geöffnet')); }));
+      footNav();
+    } else if (s.kind === 'check' || s.kind === 'quiz') {
+      const q = s.q, order = shuffle(q.a.map((_, ai) => ai));
+      const nQuiz = m.quiz.length;
+      body.innerHTML = `<div class="ls-q"><div class="eyebrow">${s.kind === 'quiz' ? tr(`Final check · ${s.qi + 1}/${nQuiz}`, `Abschluss-Check · ${s.qi + 1}/${nQuiz}`) : tr('Quick check', 'Kurz gecheckt')}</div><h2>${esc(q.q)}</h2>
+        <div class="quiz-opts">${order.map((ai) => `<button class="quiz-opt" data-a="${ai}">${esc(q.a[ai])}</button>`).join('')}</div></div>`;
+      foot.className = 'ls-foot'; foot.innerHTML = `<div class="ls-foot-in"><span></span><button class="btn" disabled>${tr('Pick an answer', 'Wähle eine Antwort')}</button></div>`;
+      $$('.quiz-opt', body).forEach((b) => (b.onclick = () => answer(+b.dataset.a)));
+      function answer(ai) {
+        const ok = ai === q.c;
+        $$('.quiz-opt', body).forEach((o) => { const k = +o.dataset.a; o.disabled = true; if (k === q.c) o.classList.add('right'); else if (k === ai) o.classList.add('wrong'); });
+        if (s.kind === 'quiz') quizOk[s.qi] = ok;
+        if (!ok) srs.flag(s.card);
+        sfx.play(ok ? 'ok' : 'bad');
+        foot.className = `ls-foot sheet ${ok ? 'good' : 'bad'}`;
+        foot.innerHTML = `<div class="ls-foot-in"><div class="ls-fb"><b>${ok ? tr('Correct!', 'Richtig!') : tr('Not quite.', 'Nicht ganz.')}</b>${ok ? '' : `<div class="ls-right">${tr('Answer', 'Richtig ist')}: ${esc(q.a[q.c])}</div>`}<p>${esc(q.why)}</p></div><button class="btn ${ok ? '' : 'danger'}" id="ls-next">${tr('Continue', 'Weiter')}</button></div>`;
+        $('#ls-next', foot).onclick = () => go(i + 1);
+        $('#ls-next', foot).focus({ preventScroll: true });
+        $('.quiz-opt.right', body).scrollIntoView({ block: 'center', behavior: 'smooth' }); // keep the right answer visible above the sheet
+      }
+    } else {
+      const firstQuiz = steps.findIndex((x) => x.kind === 'quiz');
+      const ok = m.quiz.filter((_, qi) => quizOk[qi]).length, all = ok === m.quiz.length;
+      if (all) { store.markDone(m.id); store.award(`mod-${m.id}`, 30, `${tr('Module complete', 'Lektion abgeschlossen')}: ${m.title}`); sfx.play('win'); }
+      body.innerHTML = `<div class="ls-end"><div class="ls-icon">${all ? '🏁' : '↺'}</div><h1>${all ? tr('Lesson complete!', 'Lektion geschafft!') : `${ok}/${m.quiz.length} ${tr('correct', 'richtig')}`}</h1>
+        <p class="lead">${all ? tr('It’s ticked off on your learning path. Its questions now come back as flashcards.', 'Sie ist auf deinem Lernpfad abgehakt. Ihre Fragen kommen ab jetzt als Karteikarten wieder.') : tr('Answer all final questions correctly to complete the lesson. Your mistakes are already flashcards.', 'Beantworte alle Abschlussfragen richtig, um die Lektion abzuschließen. Deine Fehler sind schon Karteikarten.')}</p></div>`;
+      foot.className = 'ls-foot';
+      foot.innerHTML = `<div class="ls-foot-in">${all ? '<a class="btn ghost" href="#/learn">' + tr('Learning path', 'Lernpfad') + '</a>' : ''}${all ? (next ? `<a class="btn" href="#/learn/${next.id}">${tr('Next lesson', 'Nächste Lektion')} →</a>` : '<a class="btn" href="#/challenge">Challenge →</a>') : `<button class="btn ghost" id="ls-reread">${tr('Read again', 'Noch mal lesen')}</button><button class="btn" id="ls-retry">${tr('Retry the questions', 'Fragen wiederholen')}</button>`}</div>`;
+      if (!all) { $('#ls-retry', foot).onclick = () => go(firstQuiz); $('#ls-reread', foot).onclick = () => go(0); }
+    }
+  }
+  go(i);
 }
 
 function renderQuiz(root, m) {
@@ -1060,8 +1162,8 @@ function cardContent(id) {
     const [term, def, mod] = GLOSSARY[i];
     return { kind: tr('Term', 'Begriff'), front: `<b class="fc-term">${esc(term)}</b><span class="fc-hint">${tr('What does it mean?', 'Was bedeutet das?')}</span>`, back: esc(def), mod };
   }
-  const [, mod, qi] = id.split(':');
-  const q = moduleById(mod)?.quiz[+qi];
+  const [kind, mod, qi] = id.split(':');
+  const q = (kind === 'c' ? moduleById(mod)?.checks : moduleById(mod)?.quiz)?.[+qi];
   if (!q) return null;
   return { kind: tr('Question', 'Frage'), front: esc(q.q), back: `<b>${esc(q.a[q.c])}</b><br><span style="color:var(--text-dim)">${esc(q.why)}</span>`, mod };
 }
