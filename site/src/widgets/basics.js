@@ -354,7 +354,7 @@ export function bits(mount) {
       <div class="dec">0</div></div>`).join('')}</div>
     <div style="margin-top:18px;display:flex;gap:14px;flex-wrap:wrap;align-items:end">
       <div class="field" style="flex:1;min-width:200px"><label>${tr('Dotted decimal', 'Dezimal mit Punkten')}</label><input class="input" id="bits-ip" value="192.168.1.42"></div>
-      <div class="field" style="flex:2;min-width:240px"><label>${tr('Binary', 'Binär')}</label><div class="input" id="bits-bin" style="overflow-x:auto;white-space:nowrap"></div></div>
+      <div class="field" style="flex:2;min-width:min(240px,100%)"><label>${tr('Binary', 'Binär')}</label><div class="input" id="bits-bin" style="overflow-wrap:anywhere"></div></div>
     </div>`;
   const ipIn = $('#bits-ip', body);
   const render = () => {

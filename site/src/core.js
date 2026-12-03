@@ -30,7 +30,7 @@ export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', 
 export const PROGRESS_VERSION = 2;
 const KEY = 'packetcraft.v2';
 try { localStorage.removeItem('packetcraft.v1'); } catch { /* storage blocked */ }
-const defaultState = { v: PROGRESS_VERSION, goal: 30, days: {}, xp: 0, done: {}, quiz: {}, games: {}, awarded: {}, cards: {}, exams: [], freezes: 0, frozen: {}, bestStreak: 0, bestLeague: 0, frame: '', daily: { date: '', fresh: 0 } };
+const defaultState = { v: PROGRESS_VERSION, goal: 30, days: {}, xp: 0, done: {}, quiz: {}, games: {}, awarded: {}, cards: {}, exams: [], freezes: 0, frozen: {}, bestStreak: 0, bestLeague: 0, frame: '', pos: {}, daily: { date: '', fresh: 0 } };
 let state = load();
 
 function load() {

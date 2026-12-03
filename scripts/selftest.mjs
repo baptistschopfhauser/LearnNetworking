@@ -47,6 +47,12 @@ for (const de of MODULES_DE) {
   assert.equal(de.quiz.length, en.quiz.length, `${de.id}: quiz length differs`);
   de.quiz.forEach((q, i) => assert.equal(q.c, en.quiz[i].c, `${de.id}: answer ${i} differs`));
   assert.equal((de.body.match(/data-widget/g) || []).length, (en.body.match(/data-widget/g) || []).length, `${de.id}: widget count differs`);
+  // step-mode checks: same questions in both languages, each placed after a real section heading
+  assert.deepEqual((de.checks || []).map((c) => [c.after, c.c, c.a.length]), (en.checks || []).map((c) => [c.after, c.c, c.a.length]), `${de.id}: checks differ`);
+  for (const m of [en, de]) for (const c of m.checks || []) {
+    assert.ok(m.body.includes(`<h2 id="${c.after}"`), `${m.id}: check after unknown section ${c.after}`);
+    assert.ok(c.c < c.a.length && new Set(c.a).size === c.a.length, `${m.id}: bad check "${c.q}"`);
+  }
 }
 const { ORDER } = await import('../site/src/data/modules.js');
 for (const de of MODULES_DE) assert.equal(de.quiz.length, enById[de.id].quiz.length, `${de.id}: duels need the same number of quiz questions in both languages`);
