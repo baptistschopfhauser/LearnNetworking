@@ -675,7 +675,7 @@ body:has(.game-shell) #toast-root { top: calc(var(--topbar-h) + 84px); bottom: a
 .pm-label:hover { text-decoration: none; }
 .pm-label b { font: 700 1rem var(--font-display); }
 .pm-label small { color: var(--muted); font-size: .78rem; }
-@media (max-width: 520px) { .pm-row { transform: translateX(calc(var(--x) * 34px)); width: 280px; } }
+@media (max-width: 520px) { .pm-row { transform: translateX(calc(var(--x) * 22px)); width: 250px; } }
 @media (prefers-reduced-motion: reduce) { .pm-node.cur { animation: none; } }
 
 /* ---------- practice hub ---------- */
@@ -888,16 +888,16 @@ body:has(.game-shell) #toast-root { top: calc(var(--topbar-h) + 84px); bottom: a
 .resume:hover { text-decoration: none; }
 .resume .eyebrow { color: var(--cc); margin-bottom: 2px; }
 .resume .progress-bar { margin-top: 8px; }
+.pc { color: var(--text); border-color: color-mix(in srgb, var(--cc) 30%, var(--line)); }
+.pc:hover { text-decoration: none; }
+.pc .cc-meta span:first-child { white-space: normal; }
+.pm-chapter { width: 100%; max-width: 420px; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 12px 16px; margin-top: 18px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--tc) 40%, var(--line)); background: color-mix(in srgb, var(--tc) 10%, var(--surface)); scroll-margin-top: 80px; }
+.pm-chapter:first-child { margin-top: 0; }
+.pm-chapter span { grid-column: 1 / -1; font: 600 .7rem var(--font-mono); text-transform: uppercase; letter-spacing: .12em; color: var(--tc); }
+.pm-chapter b { font: 700 1.05rem var(--font-display); }
+.pm-chapter small { font: .78rem var(--font-mono); color: var(--muted); align-self: center; }
 .pc-head { display: flex; gap: 14px; align-items: flex-start; }
 .pc-head .eyebrow { margin-bottom: 2px; }
-.pc-steps { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; counter-reset: s; }
-.pc-steps a { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); color: var(--text); font-size: .9rem; }
-.pc-steps a:hover { text-decoration: none; background: var(--surface-3); }
-.pc-steps span { width: 28px; text-align: center; }
-.pc-steps b { flex: 1; font-weight: 500; }
-.pc-steps small { font: .72rem var(--font-mono); color: var(--muted); }
-.pc-steps .done span { color: var(--mint); font-weight: 700; }
-.pc-steps .cur a { box-shadow: inset 0 0 0 1px var(--mint); }
 .pc-next { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .88rem; }
 .pc-next small { width: 100%; color: var(--muted); }
 .link-list { margin: 8px 0 0; padding-left: 1.1em; display: grid; gap: 6px; }

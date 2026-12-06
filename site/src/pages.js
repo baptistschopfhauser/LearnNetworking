@@ -1,5 +1,5 @@
 import { webglOK, h, $, $$, store, levelInfo, esc, shuffle, pick, rand, intToIp, subnetInfo, loop, onCleanup, toast, todayXP, dayKey, weekXP, isBoost, seededPicks, weekStart } from './core.js';
-import { MODULES, LEVELS, COURSES, CATEGORIES, PATHS, moduleById, courseById, lessonsOf } from './data/modules.js';
+import { MODULES, LEVELS, COURSES, CATEGORIES, PATHS, moduleById, courseById, lessonsOf, pathById, pathOf } from './data/modules.js';
 import { GLOSSARY } from './data/glossary.js';
 import { GLOSSARY_EN } from './data/glossary.en.js';
 import { tr, lang } from './i18n.js';
@@ -183,20 +183,18 @@ const netLessons = () => MODULES.filter((m) => courseById(m.level).cat === 'net'
 const courseStats = (c) => { const ls = lessonsOf(c.id), n = ls.filter((m) => store.isDone(m.id)).length; return { ls, n, all: n === ls.length, min: ls.reduce((t, m) => t + m.minutes, 0) }; };
 const bar = (n, of, color) => `<div class="progress-bar"><div style="width:${of ? (n / of) * 100 : 0}%${color ? `;background:${color}` : ''}"></div></div>`;
 
-function courseCard(c) {
-  const { ls, n, min } = courseStats(c);
-  return `<a class="card hover cc" href="#/course/${c.id}" style="--cc:${c.color}"><span class="cc-ico">${c.icon}</span><div class="cc-txt"><h3>${esc(c.name)}</h3><p>${esc(c.blurb)}</p>
-    <div class="cc-meta"><span>${n}/${ls.length} ${tr('lessons', 'Lektionen')} · ${min} min</span>${n === ls.length ? '<span style="color:var(--mint)">✓</span>' : ''}</div>${bar(n, ls.length, c.color)}</div></a>`;
-}
+const hours = (min) => Math.max(1, Math.round(min / 60));
+const pathStats = (p) => { const ls = p.courses.flatMap(lessonsOf), n = ls.filter((m) => store.isDone(m.id)).length; return { ls, n, all: n === ls.length, min: ls.reduce((t, m) => t + m.minutes, 0) }; };
+
 function pathCard(p) {
-  const cs = p.courses.map(courseById);
-  const done = cs.filter((c) => courseStats(c).all).length;
-  return `<div class="card pc"><div class="pc-head"><span class="cc-ico">${p.icon}</span><div><div class="eyebrow">${tr('Learning path', 'Lernpfad')} · ${done}/${cs.length}</div><h3>${esc(p.name)}</h3><p>${esc(p.blurb)}</p></div></div>
-    <ol class="pc-steps">${cs.map((c) => { const { n, ls, all } = courseStats(c); return `<li class="${all ? 'done' : n ? 'cur' : ''}"><a href="#/course/${c.id}"><span>${all ? '✓' : c.icon}</span><b>${esc(c.name)}</b><small>${n}/${ls.length}</small></a></li>`; }).join('')}</ol>
-    ${p.next ? `<div class="pc-next"><small>${tr('Afterwards, outside PacketCraft:', 'Danach, außerhalb von PacketCraft:')}</small>${p.next.map((l) => `<a href="${l.url}" target="_blank" rel="noopener">${esc(l.name)} ↗</a>`).join('')}</div>` : ''}</div>`;
+  const { ls, n, min } = pathStats(p), i = PATHS.indexOf(p) + 1;
+  const needs = (p.needs || []).map((id) => pathById(id).name).join(', ');
+  return `<a class="card hover pc" href="#/path/${p.id}" style="--cc:${p.color}"><div class="pc-head"><span class="cc-ico">${p.icon}</span><div class="cc-txt"><div class="eyebrow">${tr('Path', 'Pfad')} ${i}</div><h3>${esc(p.name)}</h3><p>${esc(p.blurb)}</p>
+    <div class="cc-meta"><span>${p.courses.map((c) => courseById(c).icon + ' ' + esc(courseById(c).name)).join(' · ')}</span></div>
+    <div class="cc-meta"><span>${n}/${ls.length} ${tr('lessons', 'Lektionen')} · ≈ ${hours(min)} h${needs ? ` · ${tr('best after', 'am besten nach')}: ${esc(needs)}` : ''}</span>${n === ls.length ? '<span style="color:var(--mint)">✓</span>' : ''}</div>${bar(n, ls.length, p.color)}</div></div></a>`;
 }
 
-/** The course you worked on last (unless finished), else the first open one, and its next lesson. */
+/** The course (chapter) you worked on last (unless finished), else the first open one, and its next lesson. */
 function currentCourse() {
   const st = store.get();
   const started = COURSES.filter((c) => lessonsOf(c.id).some((m) => store.isDone(m.id) || st.pos?.[m.id]));
@@ -207,23 +205,22 @@ function currentCourse() {
 
 export function learn(app) {
   const { started, cur, next: curNext } = currentCourse();
+  const cp = cur && pathOf(cur.id);
   app.innerHTML = `<div class="wrap page-enter" style="padding-top:40px;padding-bottom:80px;max-width:860px">
     ${todayHTML()}
-    ${cur ? `<a class="card hover resume" href="#/learn/${curNext.id}" style="--cc:${cur.color}"><span class="cc-ico">${curNext.icon}</span><div style="flex:1;min-width:0"><div class="eyebrow">${started.length ? tr('Continue', 'Weiter geht’s') : tr('Start here', 'Starte hier')} · ${esc(cur.name)}</div><h3>${esc(curNext.title)}</h3>${bar(courseStats(cur).n, courseStats(cur).ls.length, cur.color)}</div><span class="btn small">▶</span></a>` : ''}
-    ${started.length ? `<h2 class="cat-h">${tr('My courses', 'Meine Kurse')}</h2><div class="cc-grid">${started.map(courseCard).join('')}</div>` : ''}
-    <h2 class="cat-h">${tr('Learning paths', 'Lernpfade')}</h2>
-    <div class="pc-grid">${PATHS.map(pathCard).join('')}</div>
-    <h2 class="cat-h" id="catalog">${tr('All courses', 'Alle Kurse')}</h2>
-    <input class="input cat-q" id="cat-q" type="search" placeholder="${tr('Search courses and lessons…', 'Kurse und Lektionen suchen …')}" aria-label="${tr('Search courses', 'Kurse suchen')}">
+    ${cur ? `<a class="card hover resume" href="#/learn/${curNext.id}" style="--cc:${cp.color}"><span class="cc-ico">${curNext.icon}</span><div style="flex:1;min-width:0"><div class="eyebrow">${started.length ? tr('Continue', 'Weiter geht’s') : tr('Start here', 'Starte hier')} · ${esc(cp.name)}</div><h3>${esc(curNext.title)}</h3>${bar(pathStats(cp).n, pathStats(cp).ls.length, cp.color)}</div><span class="btn small">▶</span></a>` : ''}
+    <h2 class="cat-h" id="catalog">${tr('Learning paths', 'Lernpfade')}</h2>
+    <p style="color:var(--text-dim);margin:-6px 0 14px">${tr('One path per topic, numbered in the recommended order – but you can start anywhere.', 'Ein Pfad pro Thema, nummeriert in der empfohlenen Reihenfolge – du kannst aber überall einsteigen.')}</p>
+    <input class="input cat-q" id="cat-q" type="search" placeholder="${tr('Search paths and lessons…', 'Pfade und Lektionen suchen …')}" aria-label="${tr('Search paths', 'Pfade suchen')}">
     <div class="cat-chips" role="group">${[{ id: '', icon: '✨', name: tr('All', 'Alle') }, ...CATEGORIES].map((k) => `<button class="chip ${k.id ? '' : 'on'}" data-cat="${k.id}">${k.icon} ${esc(k.name)}</button>`).join('')}</div>
-    <div id="cat-list"></div>
+    <div id="cat-list" class="pc-grid"></div>
     <p style="text-align:center;margin-top:48px"><a href="#/welcome" style="color:var(--muted)">${tr('About PacketCraft', 'Über PacketCraft')} →</a></p>
   </div>${footer()}`;
   let cat = '';
   const render = () => {
     const q = $('#cat-q', app).value.trim().toLowerCase();
-    const hits = COURSES.filter((c) => (!cat || c.cat === cat) && (!q || [c.name, c.blurb, ...lessonsOf(c.id).map((m) => m.title)].join(' ').toLowerCase().includes(q)));
-    $('#cat-list', app).innerHTML = CATEGORIES.filter((k) => hits.some((c) => c.cat === k.id)).map((k) => `<h3 class="cat-sub">${k.icon} ${esc(k.name)}</h3><div class="cc-grid">${hits.filter((c) => c.cat === k.id).map(courseCard).join('')}</div>`).join('') || `<p style="color:var(--muted)">${tr('Nothing found.', 'Nichts gefunden.')}</p>`;
+    const hits = PATHS.filter((p) => (!cat || p.cat === cat) && (!q || [p.name, p.blurb, ...p.courses.flatMap((c) => [courseById(c).name, ...lessonsOf(c).map((m) => m.title)])].join(' ').toLowerCase().includes(q)));
+    $('#cat-list', app).innerHTML = hits.map(pathCard).join('') || `<p style="color:var(--muted)">${tr('Nothing found.', 'Nichts gefunden.')}</p>`;
   };
   $('#cat-q', app).addEventListener('input', render);
   $('.cat-chips', app).addEventListener('click', (e) => {
@@ -233,18 +230,23 @@ export function learn(app) {
   render();
 }
 
-/* one course = one trail on the map */
+/* a course (chapter) opens its path, scrolled to that chapter */
 export function course(app, id) {
-  const c = courseById(id);
-  if (!c) return notFound(app);
-  const { ls, n, all, min } = courseStats(c);
+  const p = pathOf(id);
+  return p ? path(app, p.id, id) : notFound(app);
+}
+
+/* one learning path = one long trail, chapters in between */
+export function path(app, id, focus) {
+  const p = pathById(id);
+  if (!p) return notFound(app);
+  const { ls, n, min } = pathStats(p);
   const next = ls.find((m) => !store.isDone(m.id));
-  const inPaths = PATHS.filter((p) => p.courses.includes(c.id));
   let side = 0;
+  const x = () => [0, 1, 0, -1][side++ % 4]; // gentle zig-zag like a trail
   const node = (m) => {
     const d = store.isDone(m.id), cur = m === next;
-    const x = [0, 1, 0, -1][side++ % 4]; // gentle zig-zag like a trail
-    return `<div class="pm-row" style="--x:${x}">
+    return `<div class="pm-row" style="--x:${x()}">
       <a class="pm-node ${d ? 'done' : ''} ${cur ? 'cur' : ''}" href="#/learn/${m.id}" style="--mc:${m.color}" aria-label="${esc(m.title)}${d ? ` (${tr('done', 'erledigt')})` : ''}">
         ${cur ? `<span class="pm-bubble">${n ? tr('Continue', 'Weiter') : 'Start'}</span>` : ''}
         <span class="pm-ico">${m.icon}</span>${d ? '<span class="pm-check">✓</span>' : ''}
@@ -252,19 +254,29 @@ export function course(app, id) {
       <a class="pm-label" href="#/learn/${m.id}"><b>${esc(m.title)}</b><small>${m.minutes} min${m.body.includes('deep-dive') ? ` · ${tr('deep dives', 'Vertiefungen')}` : ''}</small></a>
     </div>`;
   };
-  const after = inPaths.map((p) => courseById(p.courses[p.courses.indexOf(c.id) + 1])).find(Boolean);
+  const chapter = (cid, ci) => {
+    const c = courseById(cid), st = courseStats(c);
+    return `<div class="pm-chapter" id="ch-${c.id}" style="--tc:${c.color}"><span>${tr('Chapter', 'Kapitel')} ${ci + 1}</span><b>${c.icon} ${esc(c.name)}</b><small>${st.n}/${st.ls.length}</small></div>
+      ${st.ls.map(node).join('')}
+      <div class="pm-row" style="--x:${x()}"><a class="pm-node chest ${st.all ? 'done' : ''}" href="#/practice/${c.id}" aria-label="${tr('Checkpoint test', 'Abschnittstest')}"><span class="pm-ico">${st.all ? '🏆' : '🎯'}</span></a>
+      <a class="pm-label" href="#/practice/${c.id}"><b>${tr('Checkpoint', 'Abschnittstest')}</b><small>${esc(c.name)}</small></a></div>`;
+  };
+  const links = p.courses.flatMap((c) => courseById(c).links || []);
+  const after = PATHS[PATHS.indexOf(p) + 1];
+  const needs = (p.needs || []).map(pathById);
   app.innerHTML = `<div class="wrap page-enter" style="padding-top:28px;padding-bottom:80px;max-width:760px">
-    <div class="crumbs"><a href="#/learn">${tr('Learn', 'Lernen')}</a><span>/</span><span>${esc(CATEGORIES.find((k) => k.id === c.cat).name)}</span></div>
+    <div class="crumbs"><a href="#/learn">${tr('Learn', 'Lernen')}</a><span>/</span><span>${tr('Path', 'Pfad')} ${PATHS.indexOf(p) + 1}</span></div>
     <section class="pm-track">
-      <div class="pm-banner" style="--tc:${c.color}"><div><div class="eyebrow">${c.icon} ${tr('Course', 'Kurs')} · ${ls.length} ${tr('lessons', 'Lektionen')} · ${min} min</div><h2>${esc(c.name)}</h2><p>${esc(c.blurb)}</p></div><div class="pm-count"><b>${n}/${ls.length}</b>${bar(n, ls.length)}</div></div>
-      <div class="pm-trail">${ls.map(node).join('')}
-        <div class="pm-row" style="--x:${[0, 1, 0, -1][side++ % 4]}"><a class="pm-node chest ${all ? 'done' : ''}" href="#/practice/${c.id}" aria-label="${tr('Checkpoint test', 'Abschnittstest')}"><span class="pm-ico">${all ? '🏆' : '🎯'}</span></a>
-        <a class="pm-label" href="#/practice/${c.id}"><b>${tr('Checkpoint', 'Abschnittstest')}</b><small>${tr('practice this course', 'diesen Kurs üben')}</small></a></div>
-      </div>
+      <div class="pm-banner" style="--tc:${p.color}"><div><div class="eyebrow">${p.icon} ${tr('Learning path', 'Lernpfad')} · ${ls.length} ${tr('lessons', 'Lektionen')} · ≈ ${hours(min)} h</div><h2>${esc(p.name)}</h2><p>${esc(p.blurb)}</p>
+        ${needs.length ? `<p style="margin-top:8px"><small>${tr('Best after', 'Am besten nach')}: ${needs.map((q) => `<a href="#/path/${q.id}">${esc(q.name)}</a>`).join(', ')}</small></p>` : ''}</div><div class="pm-count"><b>${n}/${ls.length}</b>${bar(n, ls.length)}</div></div>
+      <div class="pm-trail">${p.courses.map(chapter).join('')}</div>
     </section>
-    ${c.links ? `<div class="card" style="margin-top:32px"><div class="eyebrow">${tr('Go further', 'Weiterlernen')}</div><ul class="link-list">${c.links.map((l) => `<li><a href="${l.url}" target="_blank" rel="noopener">${esc(l.name)} ↗</a>${l.why ? ` <span>– ${esc(l.why)}</span>` : ''}</li>`).join('')}</ul></div>` : ''}
-    ${after ? `<a class="card hover resume" href="#/course/${after.id}" style="--cc:${after.color};margin-top:20px"><span class="cc-ico">${after.icon}</span><div><div class="eyebrow">${tr('Next course', 'Nächster Kurs')} · ${esc(inPaths[0].name)}</div><h3>${esc(after.name)}</h3></div><span class="btn small ghost">→</span></a>` : ''}
+    ${links.length ? `<div class="card" style="margin-top:32px"><div class="eyebrow">${tr('Go further', 'Weiterlernen')}</div><ul class="link-list">${links.map((l) => `<li><a href="${l.url}" target="_blank" rel="noopener">${esc(l.name)} ↗</a>${l.why ? ` <span>– ${esc(l.why)}</span>` : ''}</li>`).join('')}</ul></div>` : ''}
+    ${p.next ? `<div class="card pc-next" style="margin-top:20px"><small>${tr('Afterwards, outside PacketCraft:', 'Danach, außerhalb von PacketCraft:')}</small>${p.next.map((l) => `<a href="${l.url}" target="_blank" rel="noopener">${esc(l.name)} ↗</a>`).join('')}</div>` : ''}
+    ${after ? `<a class="card hover resume" href="#/path/${after.id}" style="--cc:${after.color};margin-top:20px"><span class="cc-ico">${after.icon}</span><div><div class="eyebrow">${tr('Next path', 'Nächster Pfad')} · ${PATHS.indexOf(after) + 1}</div><h3>${esc(after.name)}</h3></div><span class="btn small ghost">→</span></a>` : ''}
   </div>${footer()}`;
+  const target = focus && $(`#ch-${focus}`, app);
+  if (target && focus !== p.courses[0]) requestAnimationFrame(() => target.scrollIntoView({ block: 'start' })); // after the router's scroll-to-top
 }
 
 /* ======================================================================
@@ -404,7 +416,7 @@ function lessonSteps(app, m) {
       body.innerHTML = `<div class="ls-end"><div class="ls-icon">${all ? '🏁' : '↺'}</div><h1>${all ? tr('Lesson complete!', 'Lektion geschafft!') : `${ok}/${m.quiz.length} ${tr('correct', 'richtig')}`}</h1>
         <p class="lead">${all ? tr('It’s ticked off on your learning path. Its questions now come back as flashcards.', 'Sie ist auf deinem Lernpfad abgehakt. Ihre Fragen kommen ab jetzt als Karteikarten wieder.') : tr('Answer all final questions correctly to complete the lesson. Your mistakes are already flashcards.', 'Beantworte alle Abschlussfragen richtig, um die Lektion abzuschließen. Deine Fehler sind schon Karteikarten.')}</p></div>`;
       foot.className = 'ls-foot';
-      foot.innerHTML = `<div class="ls-foot-in">${all ? `<a class="btn ghost" href="#/course/${m.level}">${tr('Course', 'Zum Kurs')}</a>` : ''}${all ? (next?.level === m.level ? `<a class="btn" href="#/learn/${next.id}">${tr('Next lesson', 'Nächste Lektion')} →</a>` : `<a class="btn" href="#/practice/${m.level}">🎯 ${tr('Course checkpoint', 'Kurs-Abschlusstest')} →</a>`) : `<button class="btn ghost" id="ls-reread">${tr('Read again', 'Noch mal lesen')}</button><button class="btn" id="ls-retry">${tr('Retry the questions', 'Fragen wiederholen')}</button>`}</div>`;
+      foot.innerHTML = `<div class="ls-foot-in">${all ? `<a class="btn ghost" href="#/course/${m.level}">${tr('Path', 'Zum Pfad')}</a>` : ''}${all ? (next?.level === m.level ? `<a class="btn" href="#/learn/${next.id}">${tr('Next lesson', 'Nächste Lektion')} →</a>` : `<a class="btn" href="#/practice/${m.level}">🎯 ${tr('Chapter checkpoint', 'Kapitel-Test')} →</a>`) : `<button class="btn ghost" id="ls-reread">${tr('Read again', 'Noch mal lesen')}</button><button class="btn" id="ls-retry">${tr('Retry the questions', 'Fragen wiederholen')}</button>`}</div>`;
       if (!all) { $('#ls-retry', foot).onclick = () => go(firstQuiz); $('#ls-reread', foot).onclick = () => go(0); }
     }
   }
