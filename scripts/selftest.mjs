@@ -211,6 +211,11 @@ import { MODULES_EN as MODS } from '../site/src/data/modules.en.js';
   for (const m of [...MODULES_EN, ...MODULES_DE]) assert.ok(ids.has(m.level), `${m.id}: level "${m.level}" is not a course`);
   for (const c of COURSES) { assert.ok(CATEGORIES.some((k) => k.id === c.cat), `${c.id}: unknown category`); assert.ok(MODULES_EN.some((m) => m.level === c.id), `${c.id}: course has no lessons`); }
   for (const p of PATHS) for (const c of p.courses) assert.ok(ids.has(c), `path ${p.id}: unknown course ${c}`);
+  for (const c of COURSES) assert.equal(PATHS.filter((p) => p.courses.includes(c.id)).length, 1, `${c.id}: must be in exactly one path`);
+  for (const p of PATHS) { assert.ok(CATEGORIES.some((k) => k.id === p.cat), `${p.id}: unknown category`); for (const n of p.needs || []) assert.ok(PATHS.findIndex((q) => q.id === n) < PATHS.indexOf(p), `${p.id}: needs ${n}, which must come earlier`); }
+  const { ORDER } = await import('../site/src/data/modules.js');
+  const byLevel = (id) => MODULES_EN.find((m) => m.id === id).level;
+  assert.deepEqual(ORDER.map(byLevel), PATHS.flatMap((p) => p.courses.flatMap((c) => ORDER.map(byLevel).filter((l) => l === c))), 'ORDER must follow the path order');
   console.log(`selftest: catalog ok (${COURSES.length} courses, ${PATHS.length} paths)`);
 }
 

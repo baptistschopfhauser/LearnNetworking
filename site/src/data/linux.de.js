@@ -47,11 +47,11 @@ ${note('<code>sudo</code> heißt „tu das als Administrator“. Ubuntu fragt da
 ${todo('vm-first', ['<code>sudo apt update && sudo apt upgrade</code> ausgeführt', 'Snapshot „frisch installiert“ angelegt'])}
 
 ${deep('Netzwerk der VM: NAT oder Brücke?', `
-<p>Standardmäßig hängt die VM hinter einem <strong>NAT</strong> des Hypervisors: Sie kommt ins Internet, ist aber von deinem Heimnetz aus nicht direkt erreichbar – genau wie dein Laptop hinter dem Router (siehe Lektion „NAT, Firewalls & Sicherheit“). Für ein Übungslabor ist das ideal.</p>
+<p>Standardmäßig hängt die VM hinter einem <strong>NAT</strong> des Hypervisors: Sie kommt ins Internet, ist aber von deinem Heimnetz aus nicht direkt erreichbar – genau wie dein Laptop hinter dem Router (mehr dazu später im Pfad „Netzwerke“, Lektion „NAT, Firewalls &amp; Sicherheit“). Für ein Übungslabor ist das ideal.</p>
 <p>Mit <strong>Netzwerkbrücke</strong> (Bridged) bekommt die VM eine eigene IP aus deinem Heimnetz und ist für alle Geräte dort sichtbar. Nützlich für Server-Tests, aber angreifbarer. Für verwundbare Übungs-Apps wie den Juice Shop bleibst du bei NAT oder „Host-only“.</p>`)}
 ${deep('Alternativen: WSL, Multipass, Cloud', `
 <p><strong>Windows</strong> bringt mit <code>wsl --install</code> (PowerShell als Administrator) ein Ubuntu mit, das ohne Fenster-VM direkt neben Windows läuft. Super zum Üben der Shell, aber weniger abgeschottet.</p>
-<p><strong>Multipass</strong> (von Canonical) startet Ubuntu-VMs mit einem Befehl: <code>multipass launch --name lab</code>. Und in der <strong>Cloud</strong> (siehe Lektion „Cloud-Netzwerke“) mietest du eine Linux-VM für ein paar Cent pro Stunde.</p>`)}
+<p><strong>Multipass</strong> (von Canonical) startet Ubuntu-VMs mit einem Befehl: <code>multipass launch --name lab</code>. Und in der <strong>Cloud</strong> (mehr dazu später im Pfad „Netzwerke“) mietest du eine Linux-VM für ein paar Cent pro Stunde.</p>`)}
 `,
     checks: [
       { after: 'why-vm', q: 'Was passiert mit deinem echten Computer, wenn du in der VM aus Versehen wichtige Dateien löschst?', a: ['Nichts, die VM ist abgeschottet', 'Die Dateien fehlen auch auf dem echten Computer', 'Der Computer startet nicht mehr'], c: 0, why: 'Die VM hat ihre eigene virtuelle Festplatte. Was darin passiert, bleibt darin.' },

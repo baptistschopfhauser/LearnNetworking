@@ -4,7 +4,7 @@ import { analogy, note, warn, deep, os, todo } from './blocks.js';
 export const CODE_EN = [
   /* ============================================================ */
   {
-    id: 'bash-scripts', level: 'automation', icon: '📜', color: '#7ee787', minutes: 14,
+    id: 'bash-scripts', level: 'linux', icon: '📜', color: '#ffd166', minutes: 14,
     title: 'Bash scripts: automating commands',
     summary: 'Turn single commands into scripts: variables, arguments, conditions, loops – and a log analyser.',
     body: `

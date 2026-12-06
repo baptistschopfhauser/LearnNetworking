@@ -47,11 +47,11 @@ ${note('<code>sudo</code> means "do this as administrator". Ubuntu then asks for
 ${todo('vm-first', ['Ran <code>sudo apt update && sudo apt upgrade</code>', 'Took the snapshot "fresh install"'])}
 
 ${deep('VM networking: NAT or bridge?', `
-<p>By default the VM sits behind the hypervisor's <strong>NAT</strong>: it reaches the Internet but cannot be reached directly from your home network – just like your laptop behind the router (see the lesson "NAT, firewalls & security"). Ideal for a practice lab.</p>
+<p>By default the VM sits behind the hypervisor's <strong>NAT</strong>: it reaches the Internet but cannot be reached directly from your home network – just like your laptop behind the router (more on that later in the "Networking" path, lesson "NAT, firewalls &amp; security"). Ideal for a practice lab.</p>
 <p>With a <strong>bridged adapter</strong> the VM gets its own IP from your home network and is visible to every device there. Handy for server tests, but more exposed. For deliberately vulnerable practice apps such as the Juice Shop, stay with NAT or "host-only".</p>`)}
 ${deep('Alternatives: WSL, Multipass, the cloud', `
 <p><strong>Windows</strong> ships an Ubuntu with <code>wsl --install</code> (PowerShell as administrator) that runs right next to Windows without a VM window. Great for practising the shell, but less isolated.</p>
-<p><strong>Multipass</strong> (by Canonical) starts Ubuntu VMs with one command: <code>multipass launch --name lab</code>. And in the <strong>cloud</strong> (see the lesson "Cloud networking") you can rent a Linux VM for a few cents an hour.</p>`)}
+<p><strong>Multipass</strong> (by Canonical) starts Ubuntu VMs with one command: <code>multipass launch --name lab</code>. And in the <strong>cloud</strong> (more on that later in the "Networking" path) you can rent a Linux VM for a few cents an hour.</p>`)}
 `,
     checks: [
       { after: 'why-vm', q: 'What happens to your real computer if you accidentally delete important files inside the VM?', a: ['Nothing, the VM is sealed off', 'The files are gone on the real computer too', 'The computer no longer boots'], c: 0, why: 'The VM has its own virtual disk. What happens inside stays inside.' },
