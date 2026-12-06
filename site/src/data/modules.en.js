@@ -4,6 +4,7 @@
 import { analogy, note, warn, deep } from './blocks.js';
 import { LINUX_EN } from './linux.en.js';
 import { WEBSEC_EN } from './websec.en.js';
+import { CODE_EN } from './code.en.js';
 
 export const MODULES_EN = [
   /* ============================================================ */
@@ -1252,4 +1253,5 @@ ${deep('Planning address ranges', `
   },
   ...LINUX_EN,
   ...WEBSEC_EN,
+  ...CODE_EN,
 ];

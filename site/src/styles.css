@@ -924,3 +924,10 @@ body:has(.game-shell) #toast-root { top: calc(var(--topbar-h) + 84px); bottom: a
 .sq-q { margin-top: 14px; }
 .sq-q small { color: var(--muted); font: .72rem var(--font-mono); }
 .sq-q pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0 0; }
+/* python widget */
+.py-task { margin: 0 0 10px; }
+.py-ed { width: 100%; min-height: 140px; resize: vertical; background: #03050a; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 12px; font: 0.82rem/1.55 var(--font-mono); tab-size: 4; white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: hidden; margin-bottom: 10px; }
+.py-ed:focus { outline: 2px solid var(--mint); outline-offset: 1px; }
+.py-out { margin-top: 10px; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 3em; }
+.py-out .r { color: var(--danger); } .py-out .g { color: var(--mint); }
+@media (max-width: 480px) { .py-ed { font-size: 0.74rem; padding: 10px; } }

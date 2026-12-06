@@ -1,6 +1,7 @@
 import { analogy, note, warn, deep } from './blocks.js';
 import { LINUX_DE } from './linux.de.js';
 import { WEBSEC_DE } from './websec.de.js';
+import { CODE_DE } from './code.de.js';
 
 // Deutsche Lektionen. Gleiche ids wie in modules.en.js; fehlende ids fallen auf Englisch zurück.
 export const MODULES_DE = [
@@ -1250,4 +1251,5 @@ ${deep('Adressbereiche planen', `
   },
   ...LINUX_DE,
   ...WEBSEC_DE,
+  ...CODE_DE,
 ];

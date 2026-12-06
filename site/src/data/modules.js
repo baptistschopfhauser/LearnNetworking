@@ -1,7 +1,7 @@
 import { lang, tr } from '../i18n.js';
 
 // Lesson order (both language files must contain exactly these ids; checked by scripts/selftest.mjs).
-export const ORDER = ['what-is-a-network', 'layers', 'bits-on-the-wire', 'wifi', 'ip-addresses', 'subnetting', 'ipv6', 'switching', 'vlans', 'routing', 'tcp-udp', 'dns', 'http-tls', 'nat-firewalls', 'email', 'vpn', 'troubleshooting', 'scale', 'linux-net', 'bgp', 'containers', 'cloud-vpc', 'linux-vm', 'linux-files', 'linux-grep', 'linux-perms', 'web-sessions', 'web-devtools', 'wireshark', 'hack-lab', 'burp', 'web-vulns'];
+export const ORDER = ['what-is-a-network', 'layers', 'bits-on-the-wire', 'wifi', 'ip-addresses', 'subnetting', 'ipv6', 'switching', 'vlans', 'routing', 'tcp-udp', 'dns', 'http-tls', 'nat-firewalls', 'email', 'vpn', 'troubleshooting', 'scale', 'linux-net', 'bgp', 'containers', 'cloud-vpc', 'linux-vm', 'linux-files', 'linux-grep', 'linux-perms', 'web-sessions', 'web-devtools', 'wireshark', 'hack-lab', 'burp', 'web-vulns', 'bash-scripts', 'python-basics', 'python-net'];
 
 // A course is a short trail of lessons (lesson.level = course id). Courses live in categories and can be chained
 // into learning paths, so the catalog stays usable with many courses (search + category filter).
@@ -34,12 +34,18 @@ export const COURSES = [
       { name: 'Burp Suite Community', url: 'https://portswigger.net/burp/communitydownload' },
       { name: 'TryHackMe: OWASP Top 10', url: 'https://tryhackme.com/room/owasptop102021', why: tr('guided room on the same topics', 'geführter Raum zu denselben Themen') },
     ] },
+  { id: 'automation', cat: 'code', icon: '🐍', color: '#7ee787', name: tr('Automating with Bash & Python', 'Automatisieren mit Bash & Python'), blurb: tr('Write scripts and small Python tools – real Python runs right in the browser.', 'Skripte schreiben und kleine Python-Werkzeuge bauen – echtes Python läuft direkt im Browser.'),
+    links: [
+      { name: 'Python Tutorial', url: 'https://docs.python.org/3/tutorial/', why: tr('the official tutorial', 'das offizielle Tutorial') },
+      { name: 'Automate the Boring Stuff', url: 'https://automatetheboringstuff.com/', why: tr('free book, very practical', 'kostenloses Buch, sehr praktisch') },
+      { name: 'ShellCheck', url: 'https://www.shellcheck.net/', why: tr('finds mistakes in your Bash scripts', 'findet Fehler in deinen Bash-Skripten') },
+    ] },
   { id: 'pro', cat: 'net', icon: '🩺', color: '#ff7a45', name: tr('Pro track', 'Profi-Spur'), blurb: tr('Diagnose problems like an engineer and run services at scale.', 'Fehler wie ein Profi finden und Dienste im großen Maßstab betreiben.') },
 ];
 export const LEVELS = COURSES; // older code and saved checkpoint ids use "level"
 export const PATHS = [
   { id: 'network-engineer', icon: '🛰', name: tr('Network engineer', 'Netzwerk-Profi'), blurb: tr('Everything about networks, from the first cable to BGP and the cloud.', 'Alles über Netzwerke, vom ersten Kabel bis BGP und Cloud.'), courses: ['foundations', 'core', 'apps', 'pro'] },
-  { id: 'cyber-start', icon: '🛡️', name: tr('Getting into cybersecurity', 'Einstieg in Cybersecurity'), blurb: tr('Linux, networking basics, how websites work, your own hacking lab and automation – in a sensible order.', 'Linux, Netzwerk-Grundlagen, wie Websites funktionieren, ein eigenes Hacking-Labor und Automatisierung – in sinnvoller Reihenfolge.'), courses: ['linux', 'foundations', 'apps', 'web', 'security'],
+  { id: 'cyber-start', icon: '🛡️', name: tr('Getting into cybersecurity', 'Einstieg in Cybersecurity'), blurb: tr('Linux, networking basics, how websites work, your own hacking lab and automation – in a sensible order.', 'Linux, Netzwerk-Grundlagen, wie Websites funktionieren, ein eigenes Hacking-Labor und Automatisierung – in sinnvoller Reihenfolge.'), courses: ['linux', 'foundations', 'apps', 'web', 'security', 'automation'],
     next: [{ name: 'TryHackMe: Pre Security', url: 'https://tryhackme.com/path/outline/presecurity' }, { name: 'TryHackMe: Cyber Security 101', url: 'https://tryhackme.com/path/outline/cybersecurity101' }, { name: 'PortSwigger Web Security Academy', url: 'https://portswigger.net/web-security' }] },
 ];
 

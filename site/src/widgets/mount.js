@@ -1,5 +1,5 @@
 // The labs are downloaded on first use; the registry lives in ./index.js.
-export const WIDGET_COUNT = 26; // shown on the welcome page; selftest checks it against the registry
+export const WIDGET_COUNT = 27; // shown on the welcome page; selftest checks it against the registry
 
 /** Replace every [data-widget] placeholder inside root with its live widget. */
 export async function mountWidgets(root) {
