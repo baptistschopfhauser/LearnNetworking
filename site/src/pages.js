@@ -104,7 +104,7 @@ export async function home(app, intro = false) {
     </div>
     <div class="hero-hint">⟲ ${tr('drag the globe', 'Globus drehen')}</div>
   </section>
-  <div class="wrap" style="margin-top:-40px;position:relative;z-index:2">${todayHTML()}</div>
+  <div class="wrap home-today">${todayHTML()}</div>
   <div class="marquee" aria-hidden="true"><div class="marquee-track">${Array(2).fill(['TCP handshake', 'Longest prefix match', 'ARP', 'Subnetting', 'DNS recursion', 'TLS 1.3', 'Dijkstra', 'NAT', 'Congestion control', 'BGP', 'QUIC', 'VLANs', 'IPv6'].map((x) => `<span>${x}</span>`).join('')).join('')}</div></div>
 
   <section class="section"><div class="wrap">
@@ -635,7 +635,7 @@ export function todayHTML() {
   const C = 2 * Math.PI * 34;
   return `<div class="card today">
     <div class="today-ring" title="${xp}/${st.goal} XP"><svg viewBox="0 0 80 80" width="88" height="88"><circle cx="40" cy="40" r="34" class="ring-bg" stroke-width="7"/><circle cx="40" cy="40" r="34" class="ring-fg" stroke-width="7" style="stroke-dasharray:${C};stroke-dashoffset:${C * (1 - Math.min(1, xp / st.goal))};${done ? 'stroke:var(--yellow)' : ''}"/></svg><b>${done ? '✓' : `${xp}<small>/${st.goal}</small>`}</b></div>
-    ${isBoost() ? `<div class="boost-tag">⚡ ${tr('Double XP weekend', 'Doppel-XP-Wochenende')}</div>` : ''}
+    ${isBoost() ? `<div class="boost-tag"><span>⚡ ${tr('Double XP weekend', 'Doppel-XP-Wochenende')}</span></div>` : ''}
     <div class="today-text">
       <div class="eyebrow">${tr('Today', 'Heute')}</div>
       <h3>${done ? tr('Daily goal reached!', 'Tagesziel erreicht!') : tr(`${st.goal - xp} XP to your daily goal`, `Noch ${st.goal - xp} XP bis zum Tagesziel`)}</h3>
