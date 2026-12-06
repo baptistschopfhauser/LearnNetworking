@@ -2,6 +2,7 @@
 // `<details class="deep-dive">` blocks are optional in-depth material.
 
 import { analogy, note, warn, deep } from './blocks.js';
+import { LINUX_EN } from './linux.en.js';
 
 export const MODULES_EN = [
   /* ============================================================ */
@@ -1248,4 +1249,5 @@ ${deep('Planning address ranges', `
       { q: 'Why should two VPCs you want to connect not both use 10.0.0.0/16?', a: ['It costs more', 'Overlapping ranges can’t be routed between them', 'AWS forbids it', 'DNS breaks'], c: 1, why: 'A router can’t tell which side 10.0.1.5 is on if both networks use the same range.' },
     ],
   },
+  ...LINUX_EN,
 ];

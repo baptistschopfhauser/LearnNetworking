@@ -203,3 +203,33 @@ import { MODULES_EN as MODS } from '../site/src/data/modules.en.js';
   assert.ok(checkAnswer({ kind: 'type', mod: 'subnetting', right: '62' }, ' 62 ') && !checkAnswer({ kind: 'type', mod: 'subnetting', right: '62' }, undefined));
   console.log(`selftest: exercises ok (${EXERCISE_COUNT} generators)`);
 }
+
+// ---- courses & learning paths ----
+{
+  const { COURSES, PATHS, CATEGORIES } = await import('../site/src/data/modules.js');
+  const ids = new Set(COURSES.map((c) => c.id));
+  for (const m of [...MODULES_EN, ...MODULES_DE]) assert.ok(ids.has(m.level), `${m.id}: level "${m.level}" is not a course`);
+  for (const c of COURSES) { assert.ok(CATEGORIES.some((k) => k.id === c.cat), `${c.id}: unknown category`); assert.ok(MODULES_EN.some((m) => m.level === c.id), `${c.id}: course has no lessons`); }
+  for (const p of PATHS) for (const c of p.courses) assert.ok(ids.has(c), `path ${p.id}: unknown course ${c}`);
+  console.log(`selftest: catalog ok (${COURSES.length} courses, ${PATHS.length} paths)`);
+}
+
+// ---- simulated shell ----
+{
+  const { createShell, applyMode, tokenize } = await import('../site/src/shell.js');
+  assert.equal(applyMode('rw-r--r--', 'u+x'), 'rwxr--r--');
+  assert.equal(applyMode('rwxrwxrwx', '640'), 'rw-r-----');
+  assert.equal(applyMode('rw-rw-rw-', 'go-w'), 'rw-r--r--');
+  assert.deepEqual(tokenize('grep "a b" x | wc -l').map((t) => t.s ?? t.op), ['grep', 'a b', 'x', '|', 'wc', '-l']);
+  const sh = createShell({ '/home/ada/a.txt': 'x\ny\nx\n', '/home/ada/run.sh': '#!/bin/bash\necho "hi $1"\n', '/root/': { mode: 'rwx------' }, '/usr/bin/': {} });
+  assert.equal(sh.run('pwd').out, '/home/ada\n');
+  assert.equal(sh.run('cat a.txt | sort | uniq -c').out, '      2 x\n      1 y\n');
+  assert.match(sh.run('ls /root').err, /Permission denied/);
+  assert.equal(sh.run('sudo ls /root').err, '');
+  assert.match(sh.run('./run.sh').err, /Permission denied/);
+  sh.run('chmod u+x run.sh');
+  assert.equal(sh.run('./run.sh Bo').out, 'hi Bo\n');
+  sh.run('grep x a.txt > b.txt'); assert.equal(sh.run('wc -l b.txt').out, '2 b.txt\n');
+  sh.run('cd /nope'); assert.equal(sh.cwd, '/home/ada');
+  console.log('selftest: shell ok');
+}

@@ -1,5 +1,5 @@
 // The labs are downloaded on first use; the registry lives in ./index.js.
-export const WIDGET_COUNT = 23; // shown on the welcome page; selftest checks it against the registry
+export const WIDGET_COUNT = 24; // shown on the welcome page; selftest checks it against the registry
 
 /** Replace every [data-widget] placeholder inside root with its live widget. */
 export async function mountWidgets(root) {
@@ -13,6 +13,6 @@ export async function mountWidgets(root) {
     holder.className = 'widget-holder';
     holder.style.margin = '28px 0';
     el.replaceWith(holder);
-    try { fn(holder); } catch (e) { console.error('widget failed', el.dataset.widget, e); holder.innerHTML = '<p class="callout warn">This interactive failed to load.</p>'; }
+    try { fn(holder, { ...el.dataset }); } catch (e) { console.error('widget failed', el.dataset.widget, e); holder.innerHTML = '<p class="callout warn">This interactive failed to load.</p>'; }
   });
 }

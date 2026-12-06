@@ -1,5 +1,5 @@
 import { webglOK, h, $, $$, store, levelInfo, esc, shuffle, pick, rand, intToIp, subnetInfo, loop, onCleanup, toast, todayXP, dayKey, weekXP, isBoost, seededPicks, weekStart } from './core.js';
-import { MODULES, LEVELS, moduleById } from './data/modules.js';
+import { MODULES, LEVELS, COURSES, CATEGORIES, PATHS, moduleById, courseById, lessonsOf } from './data/modules.js';
 import { GLOSSARY } from './data/glossary.js';
 import { GLOSSARY_EN } from './data/glossary.en.js';
 import { tr, lang } from './i18n.js';
@@ -8,6 +8,7 @@ import { sfx } from './sfx.js';
 import { mountWidgets, WIDGET_COUNT } from './widgets/mount.js';
 import * as acct from './account.js';
 import * as pwa from './pwa.js';
+import { mountOS, OSES, myOS } from './osblocks.js';
 import { exercisesFor, checkTyped, checkAnswer, EXERCISE_COUNT } from './exercises.js';
 
 
@@ -175,36 +176,94 @@ function pathHTML(compact = false) {
 }
 
 /* ======================================================================
-   LEARN INDEX
+   LEARN: catalog of courses and learning paths
    ====================================================================== */
+// the certificate covers the networking courses only
+const netLessons = () => MODULES.filter((m) => courseById(m.level).cat === 'net');
+const courseStats = (c) => { const ls = lessonsOf(c.id), n = ls.filter((m) => store.isDone(m.id)).length; return { ls, n, all: n === ls.length, min: ls.reduce((t, m) => t + m.minutes, 0) }; };
+const bar = (n, of, color) => `<div class="progress-bar"><div style="width:${of ? (n / of) * 100 : 0}%${color ? `;background:${color}` : ''}"></div></div>`;
+
+function courseCard(c) {
+  const { ls, n, min } = courseStats(c);
+  return `<a class="card hover cc" href="#/course/${c.id}" style="--cc:${c.color}"><span class="cc-ico">${c.icon}</span><div class="cc-txt"><h3>${esc(c.name)}</h3><p>${esc(c.blurb)}</p>
+    <div class="cc-meta"><span>${n}/${ls.length} ${tr('lessons', 'Lektionen')} · ${min} min</span>${n === ls.length ? '<span style="color:var(--mint)">✓</span>' : ''}</div>${bar(n, ls.length, c.color)}</div></a>`;
+}
+function pathCard(p) {
+  const cs = p.courses.map(courseById);
+  const done = cs.filter((c) => courseStats(c).all).length;
+  return `<div class="card pc"><div class="pc-head"><span class="cc-ico">${p.icon}</span><div><div class="eyebrow">${tr('Learning path', 'Lernpfad')} · ${done}/${cs.length}</div><h3>${esc(p.name)}</h3><p>${esc(p.blurb)}</p></div></div>
+    <ol class="pc-steps">${cs.map((c) => { const { n, ls, all } = courseStats(c); return `<li class="${all ? 'done' : n ? 'cur' : ''}"><a href="#/course/${c.id}"><span>${all ? '✓' : c.icon}</span><b>${esc(c.name)}</b><small>${n}/${ls.length}</small></a></li>`; }).join('')}</ol>
+    ${p.next ? `<div class="pc-next"><small>${tr('Afterwards, outside PacketCraft:', 'Danach, außerhalb von PacketCraft:')}</small>${p.next.map((l) => `<a href="${l.url}" target="_blank" rel="noopener">${esc(l.name)} ↗</a>`).join('')}</div>` : ''}</div>`;
+}
+
+/** The course you worked on last (unless finished), else the first open one, and its next lesson. */
+function currentCourse() {
+  const st = store.get();
+  const started = COURSES.filter((c) => lessonsOf(c.id).some((m) => store.isDone(m.id) || st.pos?.[m.id]));
+  const lastLesson = moduleById(Object.entries(st.done).sort((x, y) => y[1] - x[1])[0]?.[0]);
+  const cur = [courseById(lastLesson?.level), ...started, ...COURSES].find((c) => c && !courseStats(c).all);
+  return { started, cur, next: cur && lessonsOf(cur.id).find((m) => !store.isDone(m.id)) };
+}
+
 export function learn(app) {
-  const next = MODULES.find((m) => !store.isDone(m.id));
+  const { started, cur, next: curNext } = currentCourse();
+  app.innerHTML = `<div class="wrap page-enter" style="padding-top:40px;padding-bottom:80px;max-width:860px">
+    ${todayHTML()}
+    ${cur ? `<a class="card hover resume" href="#/learn/${curNext.id}" style="--cc:${cur.color}"><span class="cc-ico">${curNext.icon}</span><div style="flex:1;min-width:0"><div class="eyebrow">${started.length ? tr('Continue', 'Weiter geht’s') : tr('Start here', 'Starte hier')} · ${esc(cur.name)}</div><h3>${esc(curNext.title)}</h3>${bar(courseStats(cur).n, courseStats(cur).ls.length, cur.color)}</div><span class="btn small">▶</span></a>` : ''}
+    ${started.length ? `<h2 class="cat-h">${tr('My courses', 'Meine Kurse')}</h2><div class="cc-grid">${started.map(courseCard).join('')}</div>` : ''}
+    <h2 class="cat-h">${tr('Learning paths', 'Lernpfade')}</h2>
+    <div class="pc-grid">${PATHS.map(pathCard).join('')}</div>
+    <h2 class="cat-h" id="catalog">${tr('All courses', 'Alle Kurse')}</h2>
+    <input class="input cat-q" id="cat-q" type="search" placeholder="${tr('Search courses and lessons…', 'Kurse und Lektionen suchen …')}" aria-label="${tr('Search courses', 'Kurse suchen')}">
+    <div class="cat-chips" role="group">${[{ id: '', icon: '✨', name: tr('All', 'Alle') }, ...CATEGORIES].map((k) => `<button class="chip ${k.id ? '' : 'on'}" data-cat="${k.id}">${k.icon} ${esc(k.name)}</button>`).join('')}</div>
+    <div id="cat-list"></div>
+    <p style="text-align:center;margin-top:48px"><a href="#/welcome" style="color:var(--muted)">${tr('About PacketCraft', 'Über PacketCraft')} →</a></p>
+  </div>${footer()}`;
+  let cat = '';
+  const render = () => {
+    const q = $('#cat-q', app).value.trim().toLowerCase();
+    const hits = COURSES.filter((c) => (!cat || c.cat === cat) && (!q || [c.name, c.blurb, ...lessonsOf(c.id).map((m) => m.title)].join(' ').toLowerCase().includes(q)));
+    $('#cat-list', app).innerHTML = CATEGORIES.filter((k) => hits.some((c) => c.cat === k.id)).map((k) => `<h3 class="cat-sub">${k.icon} ${esc(k.name)}</h3><div class="cc-grid">${hits.filter((c) => c.cat === k.id).map(courseCard).join('')}</div>`).join('') || `<p style="color:var(--muted)">${tr('Nothing found.', 'Nichts gefunden.')}</p>`;
+  };
+  $('#cat-q', app).addEventListener('input', render);
+  $('.cat-chips', app).addEventListener('click', (e) => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    cat = b.dataset.cat; $$('.chip', app).forEach((x) => x.classList.toggle('on', x === b)); render();
+  });
+  render();
+}
+
+/* one course = one trail on the map */
+export function course(app, id) {
+  const c = courseById(id);
+  if (!c) return notFound(app);
+  const { ls, n, all, min } = courseStats(c);
+  const next = ls.find((m) => !store.isDone(m.id));
+  const inPaths = PATHS.filter((p) => p.courses.includes(c.id));
   let side = 0;
   const node = (m) => {
     const d = store.isDone(m.id), cur = m === next;
     const x = [0, 1, 0, -1][side++ % 4]; // gentle zig-zag like a trail
     return `<div class="pm-row" style="--x:${x}">
       <a class="pm-node ${d ? 'done' : ''} ${cur ? 'cur' : ''}" href="#/learn/${m.id}" style="--mc:${m.color}" aria-label="${esc(m.title)}${d ? ` (${tr('done', 'erledigt')})` : ''}">
-        ${cur ? `<span class="pm-bubble">${Object.keys(store.get().done).length ? tr('Continue', 'Weiter') : 'Start'}</span>` : ''}
+        ${cur ? `<span class="pm-bubble">${n ? tr('Continue', 'Weiter') : 'Start'}</span>` : ''}
         <span class="pm-ico">${m.icon}</span>${d ? '<span class="pm-check">✓</span>' : ''}
       </a>
       <a class="pm-label" href="#/learn/${m.id}"><b>${esc(m.title)}</b><small>${m.minutes} min${m.body.includes('deep-dive') ? ` · ${tr('deep dives', 'Vertiefungen')}` : ''}</small></a>
     </div>`;
   };
-  app.innerHTML = `<div class="wrap page-enter" style="padding-top:40px;padding-bottom:80px;max-width:760px">
-    ${todayHTML()}
-    ${LEVELS.map((lv, li) => {
-      const mods = MODULES.filter((m) => m.level === lv.id);
-      const n = mods.filter((m) => store.isDone(m.id)).length, all = n === mods.length;
-      return `<section class="pm-track">
-        <div class="pm-banner" style="--tc:${mods[0].color}"><div><div class="eyebrow">${tr('Section', 'Abschnitt')} ${li + 1}</div><h2>${lv.name}</h2><p>${lv.blurb}</p></div><div class="pm-count"><b>${n}/${mods.length}</b><div class="progress-bar"><div style="width:${(n / mods.length) * 100}%"></div></div></div></div>
-        <div class="pm-trail">${mods.map(node).join('')}
-          <div class="pm-row" style="--x:${[0, 1, 0, -1][side++ % 4]}"><a class="pm-node chest ${all ? 'done' : ''}" href="#/practice/${lv.id}" aria-label="${tr('Checkpoint test', 'Abschnittstest')}"><span class="pm-ico">${all ? '🏆' : '🎯'}</span></a>
-          <a class="pm-label" href="#/practice/${lv.id}"><b>${tr('Checkpoint', 'Abschnittstest')}</b><small>${tr('practice this section', 'diesen Abschnitt üben')}</small></a></div>
-        </div>
-      </section>`;
-    }).join('')}
-    <p style="text-align:center;margin-top:48px"><a href="#/welcome" style="color:var(--muted)">${tr('About PacketCraft', 'Über PacketCraft')} →</a></p>
+  const after = inPaths.map((p) => courseById(p.courses[p.courses.indexOf(c.id) + 1])).find(Boolean);
+  app.innerHTML = `<div class="wrap page-enter" style="padding-top:28px;padding-bottom:80px;max-width:760px">
+    <div class="crumbs"><a href="#/learn">${tr('Learn', 'Lernen')}</a><span>/</span><span>${esc(CATEGORIES.find((k) => k.id === c.cat).name)}</span></div>
+    <section class="pm-track">
+      <div class="pm-banner" style="--tc:${c.color}"><div><div class="eyebrow">${c.icon} ${tr('Course', 'Kurs')} · ${ls.length} ${tr('lessons', 'Lektionen')} · ${min} min</div><h2>${esc(c.name)}</h2><p>${esc(c.blurb)}</p></div><div class="pm-count"><b>${n}/${ls.length}</b>${bar(n, ls.length)}</div></div>
+      <div class="pm-trail">${ls.map(node).join('')}
+        <div class="pm-row" style="--x:${[0, 1, 0, -1][side++ % 4]}"><a class="pm-node chest ${all ? 'done' : ''}" href="#/practice/${c.id}" aria-label="${tr('Checkpoint test', 'Abschnittstest')}"><span class="pm-ico">${all ? '🏆' : '🎯'}</span></a>
+        <a class="pm-label" href="#/practice/${c.id}"><b>${tr('Checkpoint', 'Abschnittstest')}</b><small>${tr('practice this course', 'diesen Kurs üben')}</small></a></div>
+      </div>
+    </section>
+    ${c.links ? `<div class="card" style="margin-top:32px"><div class="eyebrow">${tr('Go further', 'Weiterlernen')}</div><ul class="link-list">${c.links.map((l) => `<li><a href="${l.url}" target="_blank" rel="noopener">${esc(l.name)} ↗</a>${l.why ? ` <span>– ${esc(l.why)}</span>` : ''}</li>`).join('')}</ul></div>` : ''}
+    ${after ? `<a class="card hover resume" href="#/course/${after.id}" style="--cc:${after.color};margin-top:20px"><span class="cc-ico">${after.icon}</span><div><div class="eyebrow">${tr('Next course', 'Nächster Kurs')} · ${esc(inPaths[0].name)}</div><h3>${esc(after.name)}</h3></div><span class="btn small ghost">→</span></a>` : ''}
   </div>${footer()}`;
 }
 
@@ -220,7 +279,7 @@ export function module(app, id, all = false) {
   const lvl = LEVELS.find((l) => l.id === m.level);
   app.innerHTML = `<div class="page-enter">
     <div class="module-hero" style="background:radial-gradient(800px 300px at 20% 0%, ${m.color}18, transparent 70%)"><div class="wrap">
-      <div class="crumbs"><a href="#/learn">${tr('Learn', 'Lernen')}</a><span>/</span><span>${lvl.name}</span><span>/</span><span style="color:var(--text)">${tr('Module', 'Lektion')} ${idx + 1}</span></div>
+      <div class="crumbs"><a href="#/learn">${tr('Learn', 'Lernen')}</a><span>/</span><a href="#/course/${lvl.id}">${esc(lvl.name)}</a><span>/</span><span style="color:var(--text)">${tr('Module', 'Lektion')} ${lessonsOf(lvl.id).indexOf(m) + 1}</span></div>
       <div style="display:flex;gap:20px;align-items:center;flex-wrap:wrap"><span style="font-size:3rem">${m.icon}</span><div><h1 style="font-size:clamp(2rem,4.5vw,3.4rem);margin:0">${esc(m.title)}</h1><p class="lead" style="margin:8px 0 0">${esc(m.summary)}</p></div></div>
       <div class="btn-row" style="margin-top:20px"><span class="tag">${m.minutes} min</span><span class="tag mint">${(m.body.match(/data-widget/g) || []).length} ${tr('interactive labs', 'interaktive Labs')}</span><span class="tag violet">${(m.body.match(/deep-dive/g) || []).length} ${tr('deep dives', 'Vertiefungen')}</span>${store.isDone(m.id) ? `<span class="tag mint">✓ ${tr('completed', 'abgeschlossen')}</span>` : ''}<a class="btn small ghost" href="#/learn/${m.id}">${tr('Step by step', 'Schritt für Schritt')} →</a></div>
     </div></div>
@@ -247,7 +306,7 @@ export function module(app, id, all = false) {
     t.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }));
   dds.forEach((d, i) => d.addEventListener('toggle', () => { if (d.open) store.award(`deep-${m.id}-${i}`, 5, tr('Deep dive opened', 'Vertiefung geöffnet')); }));
-  mountWidgets(content);
+  mountWidgets(content); mountOS(content, true);
   stackTables(content);
   renderQuiz($('#quiz-body', app), m);
 }
@@ -293,7 +352,7 @@ function lessonSteps(app, m) {
   document.body.classList.add('in-lesson');
   onCleanup(() => document.body.classList.remove('in-lesson'));
   app.innerHTML = `<div class="ls wrap">
-    <div class="ls-top"><a class="ls-x" href="#/learn" aria-label="${tr('Close lesson', 'Lektion schließen')}">✕</a><div class="ls-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${steps.length - 1}"><div></div></div><a class="ls-all" href="#/learn/${m.id}/all">${tr('Show all', 'Alles anzeigen')}</a></div>
+    <div class="ls-top"><a class="ls-x" href="#/course/${m.level}" aria-label="${tr('Close lesson', 'Lektion schließen')}">✕</a><div class="ls-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${steps.length - 1}"><div></div></div><a class="ls-all" href="#/learn/${m.id}/all">${tr('Show all', 'Alles anzeigen')}</a></div>
     <article class="prose ls-body" id="ls-body" aria-live="polite"></article>
   </div>
   <div class="ls-foot" id="ls-foot"></div>`;
@@ -316,7 +375,7 @@ function lessonSteps(app, m) {
     window.scrollTo(0, 0);
     if (s.kind === 'read') {
       body.innerHTML = (i === 0 ? `<div class="ls-hero"><span class="ls-icon">${m.icon}</span><div><h1>${esc(m.title)}</h1><p class="lead">${esc(m.summary)}</p></div></div>` : '') + s.html;
-      mountWidgets(body); stackTables(body);
+      mountWidgets(body); mountOS(body); stackTables(body);
       $$('details.deep-dive', body).forEach((d, di) => d.addEventListener('toggle', () => { if (d.open) store.award(`deep-${m.id}-${di}`, 5, tr('Deep dive opened', 'Vertiefung geöffnet')); }));
       footNav();
     } else if (s.kind === 'check' || s.kind === 'quiz') {
@@ -345,7 +404,7 @@ function lessonSteps(app, m) {
       body.innerHTML = `<div class="ls-end"><div class="ls-icon">${all ? '🏁' : '↺'}</div><h1>${all ? tr('Lesson complete!', 'Lektion geschafft!') : `${ok}/${m.quiz.length} ${tr('correct', 'richtig')}`}</h1>
         <p class="lead">${all ? tr('It’s ticked off on your learning path. Its questions now come back as flashcards.', 'Sie ist auf deinem Lernpfad abgehakt. Ihre Fragen kommen ab jetzt als Karteikarten wieder.') : tr('Answer all final questions correctly to complete the lesson. Your mistakes are already flashcards.', 'Beantworte alle Abschlussfragen richtig, um die Lektion abzuschließen. Deine Fehler sind schon Karteikarten.')}</p></div>`;
       foot.className = 'ls-foot';
-      foot.innerHTML = `<div class="ls-foot-in">${all ? '<a class="btn ghost" href="#/learn">' + tr('Learning path', 'Lernpfad') + '</a>' : ''}${all ? (next ? `<a class="btn" href="#/learn/${next.id}">${tr('Next lesson', 'Nächste Lektion')} →</a>` : '<a class="btn" href="#/challenge">Challenge →</a>') : `<button class="btn ghost" id="ls-reread">${tr('Read again', 'Noch mal lesen')}</button><button class="btn" id="ls-retry">${tr('Retry the questions', 'Fragen wiederholen')}</button>`}</div>`;
+      foot.innerHTML = `<div class="ls-foot-in">${all ? `<a class="btn ghost" href="#/course/${m.level}">${tr('Course', 'Zum Kurs')}</a>` : ''}${all ? (next?.level === m.level ? `<a class="btn" href="#/learn/${next.id}">${tr('Next lesson', 'Nächste Lektion')} →</a>` : `<a class="btn" href="#/practice/${m.level}">🎯 ${tr('Course checkpoint', 'Kurs-Abschlusstest')} →</a>`) : `<button class="btn ghost" id="ls-reread">${tr('Read again', 'Noch mal lesen')}</button><button class="btn" id="ls-retry">${tr('Retry the questions', 'Fragen wiederholen')}</button>`}</div>`;
       if (!all) { $('#ls-retry', foot).onclick = () => go(firstQuiz); $('#ls-reread', foot).onclick = () => go(0); }
     }
   }
@@ -559,7 +618,7 @@ export const GOALS = [10, 30, 50, 100];
 /** Daily goal ring, streak and the things worth doing today. */
 export function todayHTML() {
   const st = store.get(), xp = todayXP(), done = xp >= st.goal, streak = store.streak();
-  const next = MODULES.find((m) => !store.isDone(m.id));
+  const { next } = currentCourse();
   const due = srs.dueIds().length;
   const C = 2 * Math.PI * 34;
   return `<div class="card today">
@@ -1074,7 +1133,7 @@ export function profile(app) {
   const { lvl, into, need } = levelInfo();
   const earned = BADGES.filter((b) => b.test());
   const done = Object.keys(st.done).length;
-  const allDone = done >= MODULES.length;
+  const allDone = netLessons().every((m) => store.isDone(m.id));
   const next = MODULES.find((m) => !store.isDone(m.id));
   const user = acct.currentUser();
   const since = acct.memberSince();
@@ -1102,7 +1161,7 @@ export function profile(app) {
     </div>
     <div class="card week"><div><small class="mono" style="color:var(--muted)">${tr('THIS WEEK', 'DIESE WOCHE')}</small> <small class="mono" style="color:var(--yellow);margin-left:8px">🔥 ${store.streak()} ${tr('day streak', 'Tage Serie')} · ${tr('goal', 'Ziel')} ${st.goal} XP</small></div><div class="week-bars">${weekBars(st)}</div></div>
     ${st.exams.length ? `<div class="card exam-hist"><small class="mono" style="color:var(--muted)">${tr('EXAMS', 'PRÜFUNGEN')}</small>${st.exams.slice(-5).reverse().map((x) => `<div><span>${new Date(x.t).toLocaleDateString(lang)}</span><b style="color:${x.score / x.total >= EXAM_PASS ? 'var(--mint)' : 'var(--orange)'}">${pct(x.score, x.total)} %</b><small class="mono" style="color:var(--muted)">${x.score}/${x.total} · ${Math.round(x.secs / 60)} min</small></div>`).join('')}<a href="#/exam">${tr('Take the exam →', 'Zur Prüfung →')}</a></div>` : ''}
-    ${allDone ? `<div class="callout"><span class="ci">🎓</span><div><p><b>${tr('You finished every lesson!', 'Du hast alle Lektionen abgeschlossen!')}</b> <a href="#/certificate">${tr('Get your certificate →', 'Hol dir dein Zertifikat →')}</a></p></div></div>` : `<p style="color:var(--muted)">🎓 ${tr(`Finish all ${MODULES.length} lessons to unlock your certificate.`, `Schließe alle ${MODULES.length} Lektionen ab, um dein Zertifikat freizuschalten.`)}</p>`}
+    ${allDone ? `<div class="callout"><span class="ci">🎓</span><div><p><b>${tr('You finished the networking course!', 'Du hast den Netzwerkkurs abgeschlossen!')}</b> <a href="#/certificate">${tr('Get your certificate →', 'Hol dir dein Zertifikat →')}</a></p></div></div>` : `<p style="color:var(--muted)">🎓 ${tr(`Finish all ${netLessons().length} networking lessons to unlock your certificate.`, `Schließe alle ${netLessons().length} Netzwerk-Lektionen ab, um dein Zertifikat freizuschalten.`)}</p>`}
     <h2>${tr('Badges', 'Abzeichen')}</h2>
     <div class="badge-grid">${[...earned, ...BADGES.filter((b) => !earned.includes(b))].map((b) => { const ok = earned.includes(b); return `<div class="badge ${ok ? 'on' : ''}"><div class="badge-ico">${ok ? b.icon : '🔒'}</div><b>${b.name}</b><small>${b.desc}</small></div>`; }).join('')}</div>
     <h2 style="margin-top:48px">${tr('High scores', 'Rekorde')}</h2>
@@ -1117,6 +1176,7 @@ export function profile(app) {
     <h2 style="margin-top:48px">${tr('Settings', 'Einstellungen')}</h2>
     <div class="card" style="display:flex;flex-direction:column;gap:16px;max-width:560px">
       <div class="field"><label>${tr('Daily goal', 'Tagesziel')}</label><div class="seg" id="pf-goal">${GOALS.map((g) => `<button data-g="${g}" class="${st.goal === g ? 'on' : ''}">${g} XP</button>`).join('')}</div></div>
+      <div class="field"><label>${tr('My computer (for install guides)', 'Mein Computer (für Anleitungen)')}</label><div class="seg" id="pf-os">${OSES.map((o) => `<button data-os="${o.id}" class="${myOS() === o.id ? 'on' : ''}">${o.name}</button>`).join('')}</div></div>
       ${user ? `<div class="field"><label>${tr('Leaderboard', 'Bestenliste')}</label><div class="seg" id="pf-public"><button data-p="0" class="${st.public ? '' : 'on'}">🙈 ${tr('Invisible', 'Unsichtbar')}</button><button data-p="1" class="${st.public ? 'on' : ''}">🏆 ${tr('Show me', 'Mitmachen')}</button></div></div>` : ''}
       <div class="field"><label for="pf-name">${tr('Display name (on your certificate and, if you join, the leaderboard)', 'Anzeigename (auf dem Zertifikat und, wenn du mitmachst, in der Bestenliste)')}</label><input class="input" id="pf-name" maxlength="60" value="${esc(st.name || '')}" placeholder="${esc(acct.displayName())}"></div>
       ${pwa.installed() ? '' : pwa.canPrompt() ? `<div class="field"><label>${tr('App', 'App')}</label><button class="btn" id="pf-install" style="align-self:flex-start">📲 ${tr('Install PacketCraft as an app', 'PacketCraft als App installieren')}</button></div>` : pwa.isIOS() ? `<div class="field"><label>${tr('App', 'App')}</label><p style="margin:0;color:var(--text-dim)">📲 ${tr('In Safari tap <b>Share</b> → <b>Add to Home Screen</b> to use PacketCraft like an app, also offline.', 'Tippe in Safari auf <b>Teilen</b> → <b>Zum Home-Bildschirm</b>, um PacketCraft wie eine App zu nutzen – auch offline.')}</p></div>` : ''}
@@ -1134,6 +1194,7 @@ export function profile(app) {
   $('#pf-freeze', app).addEventListener('click', () => { st.xp -= FREEZE_COST; st.freezes = (st.freezes || 0) + 1; store.save(); toast(`🧊 ${tr('Streak freeze bought', 'Serien-Schutz gekauft')}`, 'xp'); profile(app); });
   $$('.frame-opt:not([disabled])', app).forEach((b) => (b.onclick = () => { st.frame = b.dataset.f; store.save(); acct.refreshAvatar(); profile(app); }));
   $$('#pf-public button', app).forEach((b) => (b.onclick = () => { st.public = b.dataset.p === '1'; store.save(); profile(app); }));
+  $$('#pf-os button', app).forEach((b) => (b.onclick = () => { st.os = b.dataset.os; store.save(); profile(app); }));
   $$('#pf-goal button', app).forEach((b) => (b.onclick = () => { st.goal = +b.dataset.g; store.save(); profile(app); }));
   $('#pf-install', app)?.addEventListener('click', async () => { if (await pwa.promptInstall()) toast(tr('Installed!', 'Installiert!'), 'xp'); profile(app); });
   $('#pf-export', app).addEventListener('click', () => {
@@ -1265,9 +1326,9 @@ export function review(app) {
    ====================================================================== */
 export function certificate(app) {
   const st = store.get();
-  const done = Object.keys(st.done).length;
-  if (done < MODULES.length) {
-    app.innerHTML = `<div class="wrap" style="padding:100px 0;text-align:center;max-width:640px"><div style="font-size:3rem">🎓</div><h2>${tr('Not quite yet', 'Noch nicht ganz')}</h2><p>${tr(`You completed ${done} of ${MODULES.length} modules. Finish them all to unlock your certificate.`, `Du hast ${done} von ${MODULES.length} Lektionen abgeschlossen. Schließ alle ab, um dein Zertifikat freizuschalten.`)}</p><div class="progress-bar" style="margin:20px auto;max-width:400px"><div style="width:${(done / MODULES.length) * 100}%"></div></div><a class="btn" href="#/learn">${tr('Continue learning', 'Weiterlernen')}</a></div>`;
+  const NET = netLessons(), done = NET.filter((m) => store.isDone(m.id)).length;
+  if (done < NET.length) {
+    app.innerHTML = `<div class="wrap" style="padding:100px 0;text-align:center;max-width:640px"><div style="font-size:3rem">🎓</div><h2>${tr('Not quite yet', 'Noch nicht ganz')}</h2><p>${tr(`You completed ${done} of ${NET.length} modules. Finish them all to unlock your certificate.`, `Du hast ${done} von ${NET.length} Lektionen abgeschlossen. Schließ alle ab, um dein Zertifikat freizuschalten.`)}</p><div class="progress-bar" style="margin:20px auto;max-width:400px"><div style="width:${(done / NET.length) * 100}%"></div></div><a class="btn" href="#/learn">${tr('Continue learning', 'Weiterlernen')}</a></div>`;
     return;
   }
   const last = Math.max(...Object.values(st.done));
@@ -1279,7 +1340,7 @@ export function certificate(app) {
       <div class="eyebrow" style="justify-content:center">${tr('Certificate of completion', 'Abschlusszertifikat')}</div>
       <p>${tr('This certifies that', 'Hiermit wird bestätigt, dass')}</p>
       <h1 id="cert-show">${esc(st.name || tr('Your name', 'Dein Name'))}</h1>
-      <p>${tr(`has completed all ${MODULES.length} modules of the PacketCraft networking course: from bits on the wire to routing, TCP, DNS, TLS and running services at scale.`, `alle ${MODULES.length} Lektionen des PacketCraft-Netzwerkkurses abgeschlossen hat: von Bits auf der Leitung über Routing, TCP, DNS und TLS bis zum Betrieb von Diensten im großen Maßstab.`)}</p>
+      <p>${tr(`has completed all ${NET.length} modules of the PacketCraft networking course: from bits on the wire to routing, TCP, DNS, TLS and running services at scale.`, `alle ${NET.length} Lektionen des PacketCraft-Netzwerkkurses abgeschlossen hat: von Bits auf der Leitung über Routing, TCP, DNS und TLS bis zum Betrieb von Diensten im großen Maßstab.`)}</p>
       <div class="cert-row"><div><small>${tr('Date', 'Datum')}</small><b>${new Date(last).toLocaleDateString(lang)}</b></div><div><small>Level</small><b>${lvl}</b></div><div><small>XP</small><b>${st.xp}</b></div></div>
     </div>
   </div>`;

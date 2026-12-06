@@ -1,4 +1,5 @@
 import { analogy, note, warn, deep } from './blocks.js';
+import { LINUX_DE } from './linux.de.js';
 
 // Deutsche Lektionen. Gleiche ids wie in modules.en.js; fehlende ids fallen auf Englisch zurück.
 export const MODULES_DE = [
@@ -1246,4 +1247,5 @@ ${deep('Adressbereiche planen', `
       { q: 'Warum sollten zwei VPCs, die du verbinden willst, nicht beide 10.0.0.0/16 nutzen?', a: ['Es kostet mehr', 'Überlappende Bereiche lassen sich nicht zueinander routen', 'AWS verbietet es', 'DNS geht kaputt'], c: 1, why: 'Ein Router kann nicht unterscheiden, auf welcher Seite 10.0.1.5 liegt, wenn beide Netze denselben Bereich nutzen.' },
     ],
   },
+  ...LINUX_DE,
 ];

@@ -12,6 +12,7 @@ const routes = [
   [/^\/?$/, () => pages.home(app), 'learn'],
   [/^\/welcome\/?$/, () => pages.home(app, true), ''],
   [/^\/learn\/?$/, () => pages.learn(app), 'learn'],
+  [/^\/course\/([\w-]+)$/, (m) => pages.course(app, m[1]), 'learn'],
   [/^\/learn\/([\w-]+)(\/all)?$/, (m) => pages.module(app, m[1], !!m[2]), 'learn'],
   [/^\/play\/?$/, () => pages.play(app), 'play'],
   [/^\/play\/([\w-]+)$/, (m) => pages.game(app, m[1]), 'play'],
@@ -49,7 +50,7 @@ function route() {
   if (!matched) pages.notFound(app);
   window.scrollTo({ top: 0, behavior: 'instant' });
   app.focus({ preventScroll: true });
-  const titles = { profile: tr('Profile', 'Profil'), learn: tr('Learn', 'Lernen'), play: tr('Play 3D', '3D-Spiele'), lab: tr('Toolkit', 'Werkzeuge'), glossary: tr('Glossary', 'Glossar'), challenge: 'Challenge', review: tr('Flashcards', 'Karteikarten'), certificate: tr('Certificate', 'Zertifikat'), account: tr('Account', 'Konto'), practice: tr('Practice', 'Training'), train: tr('Practice', 'Üben'), exam: tr('Exam', 'Prüfung'), leaderboard: tr('Leaderboard', 'Bestenliste'), u: tr('Player', 'Spieler'), duel: tr('Duel', 'Duell'), welcome: 'PacketCraft' };
+  const titles = { profile: tr('Profile', 'Profil'), learn: tr('Learn', 'Lernen'), course: tr('Course', 'Kurs'), play: tr('Play 3D', '3D-Spiele'), lab: tr('Toolkit', 'Werkzeuge'), glossary: tr('Glossary', 'Glossar'), challenge: 'Challenge', review: tr('Flashcards', 'Karteikarten'), certificate: tr('Certificate', 'Zertifikat'), account: tr('Account', 'Konto'), practice: tr('Practice', 'Training'), train: tr('Practice', 'Üben'), exam: tr('Exam', 'Prüfung'), leaderboard: tr('Leaderboard', 'Bestenliste'), u: tr('Player', 'Spieler'), duel: tr('Duel', 'Duell'), welcome: 'PacketCraft' };
   const seg = path.split('/')[1];
   document.title = titles[seg] ? `${titles[seg]} · PacketCraft` : tr('PacketCraft — Learn Networking by Playing', 'PacketCraft — Netzwerke spielerisch lernen');
   pages.updateDueBadge();
