@@ -1,7 +1,7 @@
 import { lang, tr } from '../i18n.js';
 
 // Lesson order (both language files must contain exactly these ids; checked by scripts/selftest.mjs).
-export const ORDER = ['what-is-a-network', 'layers', 'bits-on-the-wire', 'wifi', 'ip-addresses', 'subnetting', 'ipv6', 'switching', 'vlans', 'routing', 'tcp-udp', 'dns', 'http-tls', 'nat-firewalls', 'email', 'vpn', 'troubleshooting', 'scale', 'linux-net', 'bgp', 'containers', 'cloud-vpc', 'linux-vm', 'linux-files', 'linux-grep', 'linux-perms'];
+export const ORDER = ['what-is-a-network', 'layers', 'bits-on-the-wire', 'wifi', 'ip-addresses', 'subnetting', 'ipv6', 'switching', 'vlans', 'routing', 'tcp-udp', 'dns', 'http-tls', 'nat-firewalls', 'email', 'vpn', 'troubleshooting', 'scale', 'linux-net', 'bgp', 'containers', 'cloud-vpc', 'linux-vm', 'linux-files', 'linux-grep', 'linux-perms', 'web-sessions', 'web-devtools', 'wireshark', 'hack-lab', 'burp', 'web-vulns'];
 
 // A course is a short trail of lessons (lesson.level = course id). Courses live in categories and can be chained
 // into learning paths, so the catalog stays usable with many courses (search + category filter).
@@ -21,12 +21,25 @@ export const COURSES = [
       { name: 'TryHackMe: Linux Fundamentals', url: 'https://tryhackme.com/room/linuxfundamentalspart1', why: tr('guided rooms with a real Linux in the browser', 'geführte Räume mit echtem Linux im Browser') },
       { name: 'Ubuntu Server', url: 'https://ubuntu.com/download/server' },
     ] },
+  { id: 'web', cat: 'web', icon: '🍪', color: '#ff5c9a', name: tr('Understanding the web', 'Web verstehen'), blurb: tr('Cookies, sessions and login, browser DevTools and Wireshark: see what really happens.', 'Cookies, Sessions und Login, Browser-DevTools und Wireshark: sehen, was wirklich passiert.'),
+    links: [
+      { name: 'MDN: HTTP cookies', url: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies' },
+      { name: 'Wireshark', url: 'https://www.wireshark.org/', why: tr('docs and sample captures', 'Doku und Beispiel-Mitschnitte') },
+      { name: 'PortSwigger Web Security Academy', url: 'https://portswigger.net/web-security', why: tr('free labs for every topic', 'kostenlose Labs zu jedem Thema') },
+    ] },
+  { id: 'security', cat: 'web', icon: '🧪', color: '#8b7bff', name: tr('Security in practice', 'Security-Praxis'), blurb: tr('Your own legal hacking lab with Docker, Juice Shop and Burp – SQL injection, XSS and access control.', 'Dein eigenes legales Hacking-Labor mit Docker, Juice Shop und Burp – SQL-Injection, XSS und Zugriffskontrolle.'),
+    links: [
+      { name: 'OWASP Juice Shop', url: 'https://owasp.org/www-project-juice-shop/' },
+      { name: 'OWASP Top 10', url: 'https://owasp.org/www-project-top-ten/' },
+      { name: 'Burp Suite Community', url: 'https://portswigger.net/burp/communitydownload' },
+      { name: 'TryHackMe: OWASP Top 10', url: 'https://tryhackme.com/room/owasptop102021', why: tr('guided room on the same topics', 'geführter Raum zu denselben Themen') },
+    ] },
   { id: 'pro', cat: 'net', icon: '🩺', color: '#ff7a45', name: tr('Pro track', 'Profi-Spur'), blurb: tr('Diagnose problems like an engineer and run services at scale.', 'Fehler wie ein Profi finden und Dienste im großen Maßstab betreiben.') },
 ];
 export const LEVELS = COURSES; // older code and saved checkpoint ids use "level"
 export const PATHS = [
   { id: 'network-engineer', icon: '🛰', name: tr('Network engineer', 'Netzwerk-Profi'), blurb: tr('Everything about networks, from the first cable to BGP and the cloud.', 'Alles über Netzwerke, vom ersten Kabel bis BGP und Cloud.'), courses: ['foundations', 'core', 'apps', 'pro'] },
-  { id: 'cyber-start', icon: '🛡️', name: tr('Getting into cybersecurity', 'Einstieg in Cybersecurity'), blurb: tr('Linux, networking basics, how websites work, your own hacking lab and automation – in a sensible order.', 'Linux, Netzwerk-Grundlagen, wie Websites funktionieren, ein eigenes Hacking-Labor und Automatisierung – in sinnvoller Reihenfolge.'), courses: ['linux', 'foundations', 'apps'],
+  { id: 'cyber-start', icon: '🛡️', name: tr('Getting into cybersecurity', 'Einstieg in Cybersecurity'), blurb: tr('Linux, networking basics, how websites work, your own hacking lab and automation – in a sensible order.', 'Linux, Netzwerk-Grundlagen, wie Websites funktionieren, ein eigenes Hacking-Labor und Automatisierung – in sinnvoller Reihenfolge.'), courses: ['linux', 'foundations', 'apps', 'web', 'security'],
     next: [{ name: 'TryHackMe: Pre Security', url: 'https://tryhackme.com/path/outline/presecurity' }, { name: 'TryHackMe: Cyber Security 101', url: 'https://tryhackme.com/path/outline/cybersecurity101' }, { name: 'PortSwigger Web Security Academy', url: 'https://portswigger.net/web-security' }] },
 ];
 

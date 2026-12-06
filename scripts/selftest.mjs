@@ -233,3 +233,15 @@ import { MODULES_EN as MODS } from '../site/src/data/modules.en.js';
   sh.run('cd /nope'); assert.equal(sh.cwd, '/home/ada');
   console.log('selftest: shell ok');
 }
+
+// ---- web security lab (SQL injection simulator) ----
+{
+  const { login } = await import('../site/src/websim.js');
+  assert.equal(login('ada@example.com', 'S3cure!pass').rows.length, 1);
+  assert.equal(login('ada@example.com', 'wrong').rows.length, 0);
+  assert.equal(login("' OR 1=1--", 'x').rows[0].role, 'admin', 'classic injection logs in as the first user');
+  assert.equal(login("admin@juice-sh.op'--", 'x').rows.length, 1, 'comment cuts off the password check');
+  assert.ok(login("'", 'x').error, 'a lone quote breaks the query');
+  assert.equal(login("' OR 1=1--", 'x', true).rows.length, 0, 'prepared statements treat input as data');
+  console.log('selftest: sqli lab ok');
+}

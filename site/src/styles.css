@@ -916,3 +916,11 @@ body:has(.game-shell) #toast-root { top: calc(var(--topbar-h) + 84px); bottom: a
 .todo label { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); cursor: pointer; }
 .todo input { width: 22px; height: 22px; flex: none; margin: 1px 0 0; accent-color: var(--mint); }
 .todo input:checked + span { color: var(--muted); text-decoration: line-through; }
+
+/* ---------- web labs ---------- */
+.se-jar { font-size: .88rem; margin-bottom: 10px; overflow-wrap: anywhere; }
+.se-log { min-height: 150px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.sq-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 10px; align-items: end; }
+.sq-q { margin-top: 14px; }
+.sq-q small { color: var(--muted); font: .72rem var(--font-mono); }
+.sq-q pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0 0; }
