@@ -130,7 +130,7 @@ main { outline: none; }
   font: 600 0.95rem var(--font-body); padding: 12px 20px; border-radius: 999px;
   border: 1px solid transparent; background: var(--b); color: #04110c;
   transition: transform .15s, box-shadow .2s, background .2s;
-  text-decoration: none !important; white-space: nowrap;
+  text-decoration: none !important; white-space: nowrap; max-width: 100%;
 }
 .btn:hover { transform: translateY(-1px); box-shadow: 0 10px 30px -10px var(--b); }
 .btn:active { transform: translateY(1px); }
@@ -168,7 +168,7 @@ main { outline: none; }
 .hero-stats { display: flex; gap: 32px; margin-top: 44px; flex-wrap: wrap; }
 .hero-stats div { font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
 .hero-stats b { display: block; font-family: var(--font-display); font-size: 2rem; color: var(--text); letter-spacing: -0.02em; text-transform: none; }
-.hero-hint { position: absolute; bottom: 22px; right: clamp(16px, 3vw, 32px); z-index: 2; font: 0.78rem var(--font-mono); color: var(--muted); display: flex; gap: 8px; align-items: center; }
+.hero-hint { position: absolute; bottom: 56px; right: clamp(16px, 3vw, 32px); z-index: 2; font: 0.78rem var(--font-mono); color: var(--muted); display: flex; gap: 8px; align-items: center; }
 .hero-packet-log { position: absolute; z-index: 2; right: clamp(16px, 3vw, 32px); top: 28px; width: 290px; font: 0.72rem/1.7 var(--font-mono); color: var(--muted); pointer-events: none; }
 .hero-packet-log div { animation: logIn .4s ease; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hero-packet-log span { color: var(--mint); }
@@ -753,7 +753,9 @@ body:has(.game-shell) #toast-root { top: calc(var(--topbar-h) + 84px); bottom: a
 .ava.f-grad { outline: 3px double var(--violet); outline-offset: 2px; outline-width: 5px; }
 .ava.big[class*="f-"] { box-shadow: none; outline-width: 5px; outline-offset: 4px; }
 .ava.big.f-diamond { box-shadow: 0 0 24px #4cc9ff99; }
-.boost-tag { position: absolute; top: -12px; right: 18px; background: var(--yellow); color: var(--bg); font: 700 .75rem var(--font-body); padding: 4px 10px; border-radius: 999px; }
+/* its own line at the top of the card (it used to stick out above the card and got clipped / covered other things) */
+.boost-tag { order: -1; flex: 1 1 100%; margin-bottom: -6px; }
+.boost-tag span { display: inline-block; background: var(--yellow); color: var(--bg); font: 700 .75rem var(--font-body); padding: 4px 10px; border-radius: 999px; }
 .today { position: relative; }
 .shop-freeze { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
 .shop-freeze > div { flex: 1; min-width: 220px; } .shop-freeze h3 { margin: 0 0 4px; } .shop-freeze p { margin: 0; color: var(--text-dim); }
@@ -931,3 +933,24 @@ body:has(.game-shell) #toast-root { top: calc(var(--topbar-h) + 84px); bottom: a
 .py-out { margin-top: 10px; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 3em; }
 .py-out .r { color: var(--danger); } .py-out .g { color: var(--mint); }
 @media (max-width: 480px) { .py-ed { font-size: 0.74rem; padding: 10px; } }
+
+/* phones: nothing may be wider than the screen */
+h1, h2, h3 { overflow-wrap: break-word; hyphens: auto; }
+@media (max-width: 520px) {
+  .btn { white-space: normal; text-align: center; justify-content: center; }
+  table.tbl th, table.tbl td { padding: 8px 6px; }
+  .mini-table th, .mini-table td { padding: 5px 6px; }
+  .mini-table th { letter-spacing: .02em; }
+  .tbl-wrap th, .tbl-wrap td { overflow-wrap: anywhere; hyphens: auto; }
+}
+.home-today { margin-top: -40px; position: relative; z-index: 2; }
+@media (max-width: 520px) {
+  .home-today { margin-top: 16px; }
+  .hero { min-height: auto; padding: 36px 0 28px; }
+  .hero-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; margin-top: 28px; }
+  .hero-stats b { font-size: 1.6rem; }
+  .hero-hint { display: none; }
+}
+@media (max-width: 520px) { .subnet-bar div { font-size: .6rem; letter-spacing: -.02em; } }
+.challenge-q, .quiz-opt, .ls-q h2, .q { overflow-wrap: anywhere; }
+.subnet-bar div { text-overflow: ellipsis; }

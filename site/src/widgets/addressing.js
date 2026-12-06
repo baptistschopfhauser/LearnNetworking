@@ -50,7 +50,7 @@ export function subnet(mount) {
     const idx = (s.network - parent.network) / s.total;
     const cols = [COLORS.violet, '#6a5ee0', '#5649c4', '#463aa8'];
     $('#sn-bar', body).innerHTML = Array.from({ length: count }, (_, i) =>
-      `<div style="flex:1;background:${i === idx ? COLORS.mint : cols[i % 4] + '55'};color:${i === idx ? '#04110c' : COLORS.dim}">${count <= 8 ? shortLabel(parent.network + i * s.total, p) : i === idx ? 'you' : ''}</div>`).join('');
+      `<div style="flex:1;background:${i === idx ? COLORS.mint : cols[i % 4] + '55'};color:${i === idx ? '#04110c' : COLORS.dim}">${count <= (innerWidth < 600 ? 4 : 8) || (count <= 8 && i === idx) ? shortLabel(parent.network + i * s.total, p) : i === idx ? 'you' : ''}</div>`).join(''); // phones: only labels that fit
     const kv = [
       [tr('Network', 'Netz'), intToIp(s.network) + '/' + p],
       [tr('Subnet mask', 'Subnetzmaske'), intToIp(s.mask)],
