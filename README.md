@@ -1,5 +1,4 @@
-# PacketCraft — learn networking by playing
-https://baptistschopfhauser.github.io/LearnNetworking/#/
+# PacketCraft — learn networking by playing [**App öffnen**](https://baptistschopfhauser.github.io/LearnNetworking/)
 
 An interactive website that teaches computer networking from the very basics ("what is a network?") up to deep dives on BGP, TCP congestion control, QUIC and TLS 1.3. It has playable 3D games, hands-on labs in every lesson, a flashcard system and XP to track your progress. **The whole site is available in German and English** (switch with the DE/EN button; the default follows your browser).
 
